@@ -1,6 +1,6 @@
 # Moltobene bei Google registrieren – Schritt für Schritt
 
-Entscheidung des Projektinhabers vom 31.12.2026: Registrierung als Privatperson **bis Ende Februar 2027** (#75). Hintergrund: `docs/marktberichte/2026-12-31-google-entwicklerverifizierung.md`. Grundlage sind Googles Hilfeseiten vom 31.12.2026; die Knöpfe können inzwischen anders heißen.
+**Nur falls sich der Projektinhaber dafür entscheidet.** Stand 31.12.2026 ist offen, ob Moltobene überhaupt registriert wird (#75). Hintergrund: `docs/marktberichte/2026-12-31-google-entwicklerverifizierung.md`. Grundlage sind Googles Hilfeseiten vom 31.12.2026; die Knöpfe können inzwischen anders heißen.
 
 **Nie in den Chat, in ein Issue oder ins Repository schreiben:** Ausweis, Adresse, Telefonnummer, Zahlungsdaten, Passwörter.
 

@@ -1,6 +1,6 @@
 # Google-Entwicklerverifizierung: Lage am 31.12.2026
 
-Prüfung zu #75, ergänzt den Marktbericht vom 09.10.2026. Bisheriger Beschluss des Projektinhabers (11.10.2026): registrieren als Privatperson, aber erst Richtung 1.0. **Neu entschieden am 31.12.2026: Registrierung bis Ende Februar 2027.** Anleitung: `docs/google-registrierung.md`.
+Prüfung zu #75, ergänzt den Marktbericht vom 09.10.2026. Bisheriger Beschluss des Projektinhabers (11.10.2026): registrieren als Privatperson, aber erst Richtung 1.0. **Stand 31.12.2026: offen, ob überhaupt registriert wird.** Anleitung für den Fall: `docs/google-registrierung.md`.
 
 ## Was sicher ist (Angaben von Google)
 - **Termin:** Die weltweite Einführung beginnt im Januar 2027 mit sieben Verteilern (Google Play, Galaxy Store, Honor, Oppo, Xiaomi, Transsion, Vivo) und wird „over several months“ auf alle Länder und alle Installationswege ausgeweitet, also auch auf APKs von GitHub ([Blog, 19.11.2026](https://developer.android.com/blog/posts/android-developer-verification-2027)). Für andere Stores nennt Google März 2027 ([Leitfaden für Stores](https://developer.android.com/developer-verification/guides/distributor-resources)).
@@ -19,5 +19,5 @@ Prüfung zu #75, ergänzt den Marktbericht vom 09.10.2026. Bisheriger Beschluss 
 ## Bewertung für Moltobene
 - Kurzfristig ändert sich nichts; README erklärt die Installation ohne Registrierung.
 - Das Hauptrisiko sind **ausbleibende Updates** bei vorhandenen Nutzern, nicht nur neue Installationen.
-- Empfehlung: Die Registrierung nicht an 1.0 binden, sondern bis Ende Februar 2027 erledigen, falls 1.0 bis dahin nicht erschienen ist. So vom Projektinhaber entschieden; die Registrierung (Ausweis, Zahlung) ist nur ihm selbst möglich.
-- Nächste Prüfung: Ende Januar 2027.
+- Empfehlung: Die Registrierung nicht an 1.0 binden, sondern bis Ende Februar 2027 erledigen, falls 1.0 bis dahin nicht erschienen ist. Die Entscheidung liegt beim Projektinhaber und ist offen; die Registrierung (Ausweis, Zahlung) ist nur ihm selbst möglich.
+- Ohne Registrierung bleibt die App nutzbar: Installation und Updates gehen dann über die einmalige Freigabe, wie im README beschrieben.
