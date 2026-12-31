@@ -3,8 +3,10 @@ package com.moltobene.app.data.db
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Transaction
 import androidx.room.Upsert
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -13,7 +15,7 @@ abstract class RecipeDao {
     // Die Liste zeigt nur Fotos des Gerichts, nie eine Originalseite.
     @Query(
         """
-        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings,
+        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings, servingsUnit,
             (SELECT photoId FROM recipe_photos WHERE recipe_photos.recipeId = recipes.id AND kind = 'photo'
              ORDER BY position LIMIT 1) AS photoId
         FROM recipes
@@ -22,21 +24,13 @@ abstract class RecipeDao {
     )
     abstract fun observeSummaries(): Flow<List<RecipeSummaryRow>>
 
-    @Query(
-        """
-        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings,
-            (SELECT photoId FROM recipe_photos WHERE recipe_photos.recipeId = recipes.id AND kind = 'photo'
-             ORDER BY position LIMIT 1) AS photoId
-        FROM recipes
-        WHERE id IN (SELECT recipeId FROM recipe_search WHERE recipe_search MATCH :match)
-        ORDER BY title COLLATE NOCASE, createdAt
-        """
-    )
-    abstract fun observeSearch(match: String): Flow<List<RecipeSummaryRow>>
+    /** Suche im Kochbuch; die Abfrage baut [RecipeSearch], weil ihre Länge von der Zahl der Wörter abhängt. */
+    @RawQuery(observedEntities = [RecipeEntity::class, RecipePhotoEntity::class, RecipeTagEntity::class])
+    abstract fun observeSearch(query: SupportSQLiteQuery): Flow<List<RecipeSummaryRow>>
 
     @Query(
         """
-        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings,
+        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings, servingsUnit,
             (SELECT photoId FROM recipe_photos WHERE recipe_photos.recipeId = recipes.id AND kind = 'photo'
              ORDER BY position LIMIT 1) AS photoId
         FROM recipes
@@ -48,7 +42,7 @@ abstract class RecipeDao {
     // „Was koche ich heute?“: ein zufälliges Rezept, keine Entwürfe; ohne Auswahl ist :exclude leer.
     @Query(
         """
-        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings,
+        SELECT id, title, isDraft, favorite, createdAt, totalMinutes, servings, servingsUnit,
             (SELECT photoId FROM recipe_photos WHERE recipe_photos.recipeId = recipes.id AND kind = 'photo'
              ORDER BY position LIMIT 1) AS photoId
         FROM recipes

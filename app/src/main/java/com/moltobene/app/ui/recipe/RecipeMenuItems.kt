@@ -1,9 +1,9 @@
 package com.moltobene.app.ui.recipe
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
@@ -26,6 +26,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import com.moltobene.app.R
 import com.moltobene.app.data.CookingTextSize
+import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.theme.Spacing
 
 /**
@@ -103,20 +104,32 @@ internal fun RecipeMenuItems(
  */
 @Composable
 private fun TextSizeRow(selected: CookingTextSize, onSelect: (CookingTextSize) -> Unit) {
-    Row(
-        modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-    ) {
-        Text(stringResource(R.string.cooking_text_size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    val buttons = @Composable {
         SizeButton(CookingTextSize.SMALL, R.string.cooking_size_small, MaterialTheme.typography.bodyMedium, selected, onSelect)
         SizeButton(CookingTextSize.MEDIUM, R.string.cooking_size_medium, MaterialTheme.typography.titleMedium, selected, onSelect)
         SizeButton(CookingTextSize.LARGE, R.string.cooking_size_large, MaterialTheme.typography.headlineSmall, selected, onSelect)
     }
+    val padding = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.xs)
+    if (isLargeText()) {
+        // Neben drei Knöpfen bräche das Wort bei großer Schrift mitten durch.
+        Column(modifier = padding, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+            Text(stringResource(R.string.cooking_text_size), style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) { buttons() }
+        }
+    } else {
+        Row(
+            modifier = padding,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        ) {
+            Text(stringResource(R.string.cooking_text_size), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+            buttons()
+        }
+    }
 }
 
 @Composable
-private fun RowScope.SizeButton(
+private fun SizeButton(
     size: CookingTextSize,
     description: Int,
     style: TextStyle,

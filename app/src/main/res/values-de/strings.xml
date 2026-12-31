@@ -17,7 +17,9 @@
     <string name="collection_title">Kochbuch</string>
     <string name="add_recipe">Rezept hinzufügen</string>
     <string name="search_placeholder">Rezepte suchen</string>
+    <string name="search_short">Suchen</string>
     <string name="search_clear">Suche löschen</string>
+    <string name="search_reset">Suche zurücksetzen</string>
     <string name="search_no_results">Keine passenden Rezepte gefunden</string>
     <string name="collection_empty_title">Noch keine Rezepte vorhanden</string>
     <string name="collection_empty_text">Rezepte selbst eintippen oder aus Link, Foto oder Text übernehmen. Alles bleibt lokal gespeichert.</string>
@@ -126,6 +128,8 @@
     <string name="share_error">Das Rezept konnte nicht geteilt werden.</string>
 
     <!-- Texterkennung -->
+    <string name="field_prep_minutes">Vorbereitung (Min.)</string>
+    <string name="field_total_minutes">Gesamtzeit (Min.)</string>
     <string name="import_from_photo">Aus Foto übernehmen</string>
     <string name="share_too_many">Höchstens %1$d Seiten auf einmal – die übrigen Fotos wurden weggelassen.</string>
     <string name="import_recipe">Rezept übernehmen</string>
@@ -249,8 +253,9 @@
     <!-- Neu in Version … (Texte zu WhatsNew.VERSION_NAME) -->
     <string name="whats_new_title">Neu in Version %1$s</string>
     <string-array name="whats_new_items">
-        <item>Zeitplan als Zeitleiste: jeder Tag als Überschrift, jeder Schritt eine Zeile mit Uhrzeit und Dauer. Der aktuelle Schritt zeigt, wann es weitergeht, mit „Fertig“, „Zurück“ und „Abbrechen“.</item>
-        <item>Dauer eines Schritts im laufenden Teig ändern, mit Eingabe oder − und +. Ein Tipp auf einen erledigten Schritt korrigiert, wann er fertig war. Das Rezept bleibt unverändert.</item>
+        <item>Timer beim Kochen: Nennt ein Schritt eine Zeit, startet ein Tipp den Timer. Unter dem aktuellen Schritt stehen seine Zutaten mit Menge.</item>
+        <item>Kochbuch: Die Suche findet mehr, z. B. „Kuchen“ in „Apfelkuchen“. Neue Reihenfolge „Schnellste zuerst“. Zutaten lassen sich als Einkaufszettel teilen.</item>
+        <item>Übernehmen: Texte aus WhatsApp mit Emojis und Sternchen, mehr Internetseiten, geteilte Textdateien. Vorbereitung und Gesamtzeit lassen sich eintragen.</item>
     </string-array>
 
     <!-- Rezeptansicht: Zeiten (Dauer im Format des Geräts) -->
@@ -293,12 +298,11 @@
     <string name="discard">Verwerfen</string>
     <string name="keep_editing">Weiter bearbeiten</string>
     <string name="save_error">Das Rezept konnte nicht gespeichert werden.</string>
+    <string name="write_error">Die Änderung konnte nicht gespeichert werden. Freien Speicherplatz prüfen und erneut versuchen.</string>
 
     <!-- Einstellungen -->
     <string name="settings_title">Einstellungen</string>
     <string name="settings_section_about">Info</string>
-    <string name="settings_group_expanded">Aufgeklappt</string>
-    <string name="settings_group_collapsed">Zugeklappt</string>
     <string name="settings_quick">Schnell</string>
     <string name="settings_quick_screen_on">Bildschirm bleibt beim Kochen an</string>
     <string name="settings_quick_headset">Kopfhörertasten beim Vorlesen</string>
@@ -781,6 +785,7 @@
     <string name="sort_menu">Sortieren</string>
     <string name="sort_title">Titel A–Z</string>
     <string name="sort_recent">Zuletzt hinzugefügt</string>
+    <string name="sort_fastest">Schnellste zuerst</string>
     <string name="view_as_grid">Als Raster anzeigen</string>
     <string name="favorite_label">Favorit</string>
     <string name="favorite_add">Als Favorit markieren</string>
@@ -835,6 +840,9 @@
     <string name="dough_label_yogurt">Joghurt</string>
     <string name="dough_ingredient_malt">Backmalz</string>
     <string name="dough_ingredient_yogurt">Joghurt</string>
+    <string name="dough_ingredient_yeast_fresh">Frischhefe</string>
+    <string name="dough_ingredient_yeast_instant">Instanthefe</string>
+    <string name="dough_ingredient_yeast_active">Aktivhefe</string>
     <string name="dough_label_rye">Roggenmehl</string>
     <string name="dough_label_whole">Vollkornmehl</string>
     <string name="dough_label_spelt">Dinkelmehl</string>
@@ -879,6 +887,29 @@
 
     <!-- Kochleiste (#89) -->
     <string name="cook_step_of">Schritt %1$d von %2$d</string>
+    <plurals name="cook_step_count">
+        <item quantity="one">%d Schritt</item>
+        <item quantity="other">%d Schritte</item>
+    </plurals>
+
+    <!-- Timer beim Kochen -->
+    <string name="timer_title">Timer</string>
+    <!-- %1$s: Dauer, z. B. „20 Min.“ -->
+    <string name="timer_start">Timer %1$s</string>
+    <string name="timer_running">Timer läuft</string>
+    <string name="timer_finished">Timer abgelaufen</string>
+    <string name="timer_step">Schritt %1$d</string>
+    <!-- %1$s: Schritt oder Rezept, %2$s: Restzeit oder Dauer -->
+    <string name="timer_name_and_time">%1$s · %2$s</string>
+    <string name="timer_hint">Klingelt nur, solange Moltobene geöffnet ist. Der Bildschirm bleibt so lange an.</string>
+    <string name="timer_stop">Timer beenden</string>
+    <!-- %1$s: Dauer, z. B. „1 Min.“ -->
+    <string name="timer_extend">+%1$s</string>
+    <string name="timer_limit">Mehr als %1$d Timer gleichzeitig sind nicht möglich.</string>
+
+    <!-- Zutaten teilen, z. B. für die Einkaufsliste -->
+    <string name="share_ingredients">Zutaten teilen</string>
+    <string name="share_ingredients_open">Nicht abgehakte Zutaten teilen</string>
     <string name="speech_headset_button_play_pause">Taste Wiedergabe/Pause</string>
     <string name="speech_headset_button_next">Taste Weiter</string>
     <string name="speech_headset_button_previous">Taste Zurück</string>
@@ -996,5 +1027,5 @@
     <string name="schedule_change_time">Uhrzeit ändern</string>
     <string name="schedule_step_open">Dauer ändern</string>
     <string name="home_planned_title">Geplanter Teig</string>
-    <string name="home_running_title">Laufende Teige</string>
+    <string name="home_running_title">Laufender Teig</string>
 </resources>

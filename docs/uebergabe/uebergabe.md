@@ -1,35 +1,25 @@
 # Moltobene – Übergabe (einzige Datei, wird laufend überschrieben)
 
-Stand: 21.11.2026 · `main` = **Version 0.78.1** (erschienen, Build 44896070809 grün) · Kein Arbeitszweig offen. Aufgeräumt am 21.11.: 14 erledigte Zweige gelöscht (lokal und GitHub). Stehen gelassen, weil ihr Inhalt nicht eindeutig auf `main` ist: `neues-design`, `verbesserungen-0741`, `video-hinweis` (nur lokal), `zuhoeren-modus`, `v0370`, `claude/remote-control-sejwxu`, `claude/trusting-galileo-xg0tgz`, zwei Dependabot-Vorschläge; Stash „Zeitplan kompakt, erster Versuch“ kann weg · Regeln in `CLAUDE.md`, Codeaufbau in `docs/aufbau.md`, Verlauf in Git und `CHANGELOG.md`.
+Stand: 31.12.2026 · `main` = **Version 0.78.1** (erschienen) · Arbeitszweig **`rundum-besser`** = Version 0.79.0 (versionCode 137), Auftrag des Inhabers „in allen Aspekten viel besser machen“. **Vom Inhaber am 31.12.2026 freigegeben, auf `main` übernommen; Release entsteht mit dem Build.** Regeln in `CLAUDE.md`, Codeaufbau in `docs/aufbau.md`, Verlauf in Git und `CHANGELOG.md`.
 
 ## Projekt in drei Sätzen
 Moltobene: Android-App (Kotlin, Compose, `com.moltobene.app`, ab Android 8), die Kochrezepte aus allen Quellen sammelt, lokal gespeichert, ohne Cloud. Kostenlos, GPL-3.0, GitHub Releases (`boerni328-bene/Moltobene`, öffentlich). Gebaut nur über GitHub Actions (kein Android Studio/Java auf dem PC). Projektinhaber ist kein Entwickler: Deutsch, kurz, vor größeren Entscheidungen fragen.
 
-## Zuletzt erschienen: 0.78.1 (21.11.2026)
-- Kräftiger Rahmen (`strongBorder`, colorScheme.outline) für Zurück/Abbrechen; Pizza/Brot-Rezepte aus dem Teigrechner mit einer Zeile „609 g Mehl · Wasser 60 % · … (vom Mehl)“ oben, Zeilen ohne Prozente (`DoughDraft`, `withSummary`), Pasta/Kuchen unverändert. Bestehende Rezepte ändern sich erst beim neuen Speichern.
-
-## Davor: 0.78.0 (20.11.2026)
-- Zeitplan als Zeitleiste (Entwurf G4 nach vier Runden, Entwürfe: https://claude.ai/artifact/4ZJDbC3goetgwjr61vhj4w): `ui/schedule/StepList` (Tag als Trenner, eine Zeile je Schritt, Punkt = Zustand, aktueller Schritt aufgeklappt mit Ort, „Weiter um …“, Dauer-Eingabe und „Fertig“/„Zurück“/„Abbrechen“ in einer Reihe). Künftige Schritte: Antippen → Dauer ändern; erledigte: Antippen → Uhrzeit korrigieren (`DoughRunPlanner.setDuration`/`setDoneAt`). Datenbank 6: `dough_runs.durations` („Phase:Minuten“). Feste Begriffe Fertig/Zurück/Abbrechen in `CLAUDE.md`.
-
-## Davor: 0.77.0 (19.11.2026)
-- Uhrzeiten (Entscheidung „Backzeit bleibt“): `data/dough/DoughBakePlan` (rückwärts, Nacht 22–7, frühester Termin auf halbe Stunde, `startNow` hält den Termin über die längste feste Ruhezeit ½×–3×), Datenbank 5 (AutoMigration 4→5, `dough_runs` + `bakeAt`, `planned`, `stretchMinutes`, Test in `DatabaseMigrationTest`), `ui/schedule/BakePlan` (Backtermin mit Tages-/Uhrzeitauswahl von Material 3, bei großer Schrift Eingabe statt Zifferblatt; Liste mit Uhrzeiten; „Planen“, geplanter Teig mit „Jetzt starten“), Startseite „Geplanter Teig“. Gesamtdauer als „1 Tag, 45 Minuten“ (`AndroidDurationText.total`).
-- Wünsche vom 19.11.: Trennlinie oben zwischen Vorteig- und Hauptteig-Zeile; Zutaten mit 0 % nicht in der Zusammenfassung; Wechsel der Voreinstellung fragt „Eigene Werte verwerfen?“ mit Verwerfen/Speichern/Abbrechen (untereinander; Speichern wechselt danach); „New York Style“.
-- Build: `kspDebugKotlin` läuft nach `kspReleaseKotlin` (sonst lasen sie gleichzeitig den neuen Bauplan, `app/build.gradle.kts`).
-
-## Davor: 0.75.1 (Hefe und Vorteig in einem Bereich, Hefesumme passt)
-
-## Davor: 0.75.0 Hefe-Automatik (15.11.2026)
-- `data/dough/DoughYeast` (Entwurf 8): Gärfaktor 2^((T − 24)/8); ohne Vorteig 1,6 / (Gehzeit Teig + Teigkugeln + Aufwärmen bei 24 °C), Biga 3,08 bzw. Poolish 6,73 × Vorteiganteil / Reifezeit bei 24 °C; in Hefeart umgerechnet, auf 0,01 gerundet, in Grenzen. Standardwerte ergeben 0,2 % (Pizza), Brot ohne Vorteig 0,63 % (bisher 0,5).
-- `DoughProcess.yeastAuto` (Standard an, gemerkt als `yeastAuto=`; alte Werte starten mit an); Schalter `ui/dough/YeastAutoSwitch` im Bereich „Hefe und Vorteig“; Tippen oder −/+ am Hefefeld schaltet aus; Zusammenfassung endet mit „automatisch“. Sauerteig ohne Automatik.
-- Eigene Entscheidung (dem Inhaber gemeldet): Mit Automatik zählt die Hefe beim Vergleich mit Voreinstellungen nicht; die Hefe der Voreinstellung wird erst wirksam, wenn die Automatik aus ist.
-- Unit-Tests `DoughYeastTest`; Rundgang 14x (Schalter an/aus).
-- Bewusst noch groß: `DoughScreen.kt` (~1770 Zeilen), `EditViewModel.kt` (~1660).
+## In Arbeit: 0.79.0 (Zweig `rundum-besser`)
+- Inhalt vollständig in `CHANGELOG.md`: Timer und Zutaten beim Schritt, Zutaten teilen, Zeiten im Formular, Suche mitten im Wort, „Schnellste zuerst“, laufende Teige oben auf der Startseite, Texte aus Nachrichten, unvollständige Internetseiten, geteilte Textdateien, Schreibfehler werden gemeldet.
+- Technik: `docs/aufbau.md` (letzte Absätze). Kein neuer Datenbank-Aufbau, keine neue Berechtigung, keine neue Bibliothek (nur neuere Fassungen der vorhandenen).
+- Bewusst so: Timer laufen nur bei geöffneter App (kein Wecker, keine Benachrichtigung). Übergabe an die Uhr-App von Android bräuchte die Berechtigung `SET_ALARM`: Frage an den Inhaber.
+- targetSdk bleibt 35: 36 lässt sich auf dem Emulator (Android 14) nicht prüfen.
+- **Geprüft:** Build und Testlauf 53001500146 (Stand 7dbd906) komplett grün, Bildschirmfotos in `bildschirmfotos/0.79.0-lauf2` durchgesehen. Danach nur noch Dokumente geändert. Auf einem echten Handy noch nicht ausprobiert (Klang des Timers!).
+- **Messung mit 1.000 Rezepten** (Prüflauf 53001528803, Android 8): Kaltstart 0,3 s (Oktober 0,9–1,0 s), Blättern 19 ms je Bild (Oktober 30 ms), Suche 87 ms für ein ganzes Wort (Oktober rund 50 ms). Der Emulator läuft auf wechselnden Rechnern, die Zahlen sind Anhaltspunkte.
+- **Bausteine** auf aktuellem Stand (Gradle 9.9.3, Kotlin 2.4.21, Compose 2026.11.01, compileSdk 37.1); Sicherheitslücke im Bauwerkzeug (Dependabot #11, bouncycastle) behoben. **`onnxruntime` bleibt absichtlich bei 1.30.0**: Ab 1.31 ist im Baustein Telemetrie von Microsoft voreingestellt an (Kommentar in `gradle/libs.versions.toml`). Dependabot-Vorschläge 95 und 97 nach der Freigabe schließen (Inhalt steckt im Zweig, außer onnxruntime).
 
 ## Offene Entscheidungen des Inhabers
-- Nach 0.78.1: Weg zu 1.0?
-- Teigrechner in zwei Stufen („einfach“ und „Feinheiten“), erst als Entwurf?
+
+- Timer zusätzlich an die Uhr-App übergeben (neue Berechtigung)?
+- Weg zu 1.0? Teigrechner in zwei Stufen („einfach“ und „Feinheiten“), erst als Entwurf?
 - Zwischenstände als Vorabversion statt als „neueste Version“?
-- Frühe Prüfung auf einem echten Gerät (0.75.1 auf dem Handy, besonders die Hefemengen).
+- Alte Zweige, deren Inhalt nicht eindeutig auf `main` ist: `neues-design`, `verbesserungen-0741`, `video-hinweis` (nur lokal), `zuhoeren-modus`, `v0370`, `claude/remote-control-sejwxu`, `claude/trusting-galileo-xg0tgz`; Stash „Zeitplan kompakt, erster Versuch“ kann weg.
 
 ## Technische Notizen
 - Dependabot #10 (Guava) **behoben** mit 0.74.3/0.74.4: Root-`build.gradle.kts` hebt Guava im Klassenpfad der Bauwerkzeuge (`constraints`) und in allen Konfigurationen des App-Moduls (`eachDependency`, Room-Compiler, Lint, Robolectric) auf mindestens `guava` aus `libs.versions.toml`. Prüfen geht vor dem Push mit `gh api repos/…/dependency-graph/compare/main...<zweig>`.
@@ -39,7 +29,7 @@ Moltobene: Android-App (Kotlin, Compose, `com.moltobene.app`, ab Android 8), die
 - Entwürfe 10C (Gehzeiten): https://claude.ai/artifact/RAw2psMZkncGoKijB3sHSq (privat).
 
 ## Offen / zurückgestellt
-- Schrift 200 % verbessern (Inhaber: „später“).
+- Schrift 200 %: mit 0.79.0 durchgesehen und verbessert; übrig ist nur der Kalender von Android (Wochentage berühren die erste Zeile).
 - YouTube-Link: Feld „Video“ gibt es; Inhaber nennt bei Bedarf ein Rezept, bei dem er fehlt.
 - Wiederherstellen mit Auswahl (ersetzen, ergänzen, Doppelte bestätigen): eigenes Vorhaben.
 - Windows-Version: erst nach 1.0 (`docs/besprechungen/2026-10-23-tablet-und-windows.md`).

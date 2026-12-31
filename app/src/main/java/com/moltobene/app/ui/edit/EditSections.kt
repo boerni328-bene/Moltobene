@@ -1,15 +1,19 @@
 package com.moltobene.app.ui.edit
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
@@ -60,6 +64,7 @@ import com.moltobene.app.data.TagCodec
 import com.moltobene.app.data.ocr.TextLanguage
 import com.moltobene.app.ui.components.TagLabels
 import com.moltobene.app.ui.components.RecipePhotoLarge
+import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.theme.Spacing
 
 /**
@@ -116,7 +121,8 @@ internal fun RecipeLanguageField(language: String?, onChange: (String?) -> Unit)
 @Composable
 internal fun SourceSection(viewModel: EditViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        val large = isLargeText()
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s), maxItemsInEachRow = if (large) 1 else 2) {
             OutlinedTextField(
                 value = viewModel.source,
                 onValueChange = { viewModel.source = it },
@@ -208,6 +214,35 @@ internal fun VideoLinks(links: List<String>, enabled: Boolean, onChoose: (String
 internal fun linkLabel(link: String): String =
     link.substringAfter("://").removePrefix("www.").trimEnd('/')
 
+/**
+ * Zwei Felder oder Schaltflächen nebeneinander, das zweite [secondWeight]-mal so breit; bei großer Schrift untereinander,
+ * damit kein Wort mitten im Wort umbricht.
+ */
+@Composable
+internal fun FieldPair(
+    first: @Composable (Modifier) -> Unit,
+    second: @Composable (Modifier) -> Unit,
+    secondWeight: Float = 1f,
+    /** Beide gleich hoch, z. B. zwei Knöpfe, von denen nur einer umbricht. */
+    sameHeight: Boolean = false,
+) {
+    if (isLargeText()) {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            first(Modifier.fillMaxWidth())
+            second(Modifier.fillMaxWidth())
+        }
+    } else {
+        val fill = if (sameHeight) Modifier.fillMaxHeight() else Modifier
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            modifier = if (sameHeight) Modifier.height(IntrinsicSize.Min) else Modifier,
+        ) {
+            first(Modifier.weight(1f).then(fill))
+            second(Modifier.weight(secondWeight).then(fill))
+        }
+    }
+}
+
 @Composable
 internal fun PhotoSection(
     viewModel: EditViewModel,
@@ -244,18 +279,23 @@ internal fun PhotoSection(
             )
         }
 
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-            OutlinedButton(onClick = onChoose, enabled = idle, modifier = Modifier.weight(1f)) {
-                Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(Spacing.s))
-                Text(stringResource(R.string.photo_choose))
-            }
-            OutlinedButton(onClick = onTake, enabled = idle, modifier = Modifier.weight(1f)) {
-                Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.size(Spacing.s))
-                Text(stringResource(R.string.photo_take))
-            }
-        }
+        FieldPair(
+            first = { modifier ->
+                OutlinedButton(onClick = onChoose, enabled = idle, modifier = modifier) {
+                    Icon(painterResource(R.drawable.ic_image), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(Spacing.s))
+                    Text(stringResource(R.string.photo_choose))
+                }
+            },
+            second = { modifier ->
+                OutlinedButton(onClick = onTake, enabled = idle, modifier = modifier) {
+                    Icon(painterResource(R.drawable.ic_photo_camera), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(Spacing.s))
+                    Text(stringResource(R.string.photo_take))
+                }
+            },
+            sameHeight = true,
+        )
         if (photo != null && idle) {
             TextButton(onClick = viewModel::removePhoto) {
                 Icon(Icons.Filled.Delete, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -340,7 +380,7 @@ internal fun TagsSection(viewModel: EditViewModel) {
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+        val tagField = @Composable { modifier: Modifier ->
             OutlinedTextField(
                 value = input,
                 onValueChange = { if (it.length <= TagCodec.MAX_NAME) input = it },
@@ -348,9 +388,34 @@ internal fun TagsSection(viewModel: EditViewModel) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { addInput() }),
-                modifier = Modifier.weight(1f),
+                modifier = modifier,
             )
-            TextButton(onClick = addInput, enabled = input.isNotBlank()) { Text(stringResource(R.string.tags_add)) }
+        }
+        val addButton = @Composable { TextButton(onClick = addInput, enabled = input.isNotBlank()) { Text(stringResource(R.string.tags_add)) } }
+        if (isLargeText()) {
+            // Das Feld braucht die ganze Breite, sonst passt sein Name nicht hinein.
+            Column {
+                tagField(Modifier.fillMaxWidth())
+                addButton()
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s), verticalAlignment = Alignment.CenterVertically) {
+                tagField(Modifier.weight(1f))
+                addButton()
+            }
         }
     }
+}
+
+/** Zeit in Minuten; leer heißt: keine Angabe. */
+@Composable
+internal fun MinutesField(value: String, onChange: (String) -> Unit, @StringRes label: Int, modifier: Modifier) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onChange,
+        label = { Text(stringResource(label)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = modifier,
+    )
 }

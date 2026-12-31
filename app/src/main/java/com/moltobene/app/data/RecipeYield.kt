@@ -23,6 +23,8 @@ object RecipeYield {
     fun parse(text: String?): Servings? {
         var value = text?.replace(SPACES, " ")?.trim()?.trimEnd(':', '.', ';', ',')?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         value = value.replace(INTRO, "").trim()
+        // „ca. 4 Personen“ sind 4; „ca. 1 kg“ bleibt, wie es dasteht.
+        value.replace(ABOUT, "").trim().takeIf { it != value && LEADING_NUMBER.containsMatchIn(it) }?.let { value = it }
         PERSONS_FIRST.matchEntire(value)?.let { return Servings(it.groupValues[1].toInt().takeIf { count -> count in 1..MAX }, null) }
         val count: Int?
         val rest: String
@@ -68,6 +70,12 @@ object RecipeYield {
     private val INTRO = Regex(
         "^(?:(?:zutaten|ingredients?|ingredienti|ingrédients|ingredientes|teig|dough|impasto|pâte|masa)\\s+)?" +
             "(?:für|fuer|for|per|pour|para|serves|makes|ergibt|reicht für|dosi per|rend|rinde|yields?|ricetta per)\\s*:?\\s+",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** „ca. 4 Portionen“, “about 12 cookies”: Die Zahl zählt, das „ca.“ nicht. */
+    private val ABOUT = Regex(
+        "^(?:ca\\.?|circa|etwa|ungefähr|rund|about|approx\\.?|approximately|around|environ|aprox\\.?|unos|unas|~)\\s*(?=\\d)",
         RegexOption.IGNORE_CASE,
     )
 

@@ -25,7 +25,25 @@ object RecipeJsonLdReader {
         if (text.length > MAX_CHARS) return null
         val element = parse(text) ?: return null
         val recipe = findRecipe(element, 0) ?: return null
-        return toRecipe(recipe, baseUrl)
+        val byId = mutableMapOf<String, JsonObject>()
+        collectIds(element, 0, byId)
+        return toRecipe(recipe, baseUrl, byId)
+    }
+
+    /**
+     * Manche Seiten schreiben das Foto nur einmal in den „@graph“ und verweisen im Rezept darauf: {"@id": "…#foto"}.
+     * Gesammelt werden alle Einträge mit Kennung, die mehr als nur der Verweis selbst sind.
+     */
+    private fun collectIds(element: JsonElement, depth: Int, into: MutableMap<String, JsonObject>) {
+        if (depth > MAX_DEPTH || into.size >= MAX_IDS) return
+        when (element) {
+            is JsonObject -> {
+                if (element.size > 1) (element["@id"] as? JsonPrimitive)?.content?.let { id -> if (id !in into) into[id] = element }
+                element.values.forEach { collectIds(it, depth + 1, into) }
+            }
+            is JsonArray -> element.take(MAX_ITEMS).forEach { collectIds(it, depth + 1, into) }
+            else -> Unit
+        }
     }
 
     /** Auch nicht ganz korrektes JSON wird gelesen: mit HTML-Kommentaren, Zeilenumbrüchen in Texten oder Komma am Ende. */
@@ -62,7 +80,7 @@ object RecipeJsonLdReader {
         else -> emptyList()
     }.map { it.substringAfterLast('/').substringAfterLast(':').substringAfterLast('#') }
 
-    private fun toRecipe(item: JsonObject, baseUrl: String?): WebRecipe {
+    private fun toRecipe(item: JsonObject, baseUrl: String?, byId: Map<String, JsonObject>): WebRecipe {
         val yieldText = yieldText(item["recipeYield"] ?: item["yield"])
         val servings = RecipeYield.parse(yieldText)
         val prep = RecipeDuration.minutes(text(item["prepTime"]))
@@ -79,7 +97,7 @@ object RecipeJsonLdReader {
             servingsUnit = servings?.unit,
             ingredients = ingredients(item["recipeIngredient"] ?: item["ingredients"]),
             steps = steps(item["recipeInstructions"], 0).take(MAX_STEPS),
-            imageUrls = images(item["image"], baseUrl, 0),
+            imageUrls = images(item["image"], baseUrl, byId),
             prepMinutes = prep,
             totalMinutes = total,
             language = language(text(item["inLanguage"])),
@@ -145,10 +163,16 @@ object RecipeJsonLdReader {
     /** Portionen: bei einer Liste wie ["4", "4 Portionen"] die aussagekräftigste Angabe (mit Wort). */
     private fun yieldText(element: JsonElement?): String? {
         val values = when (element) {
-            is JsonArray -> element.mapNotNull { text(it) }
-            else -> listOfNotNull(text(element))
+            is JsonArray -> element.mapNotNull { quantity(it) }
+            else -> listOfNotNull(quantity(element))
         }.map { HtmlText.inline(it) }.filter { it.isNotEmpty() }
         return values.firstOrNull { value -> value.any { it.isLetter() } && value.any { it.isDigit() } } ?: values.firstOrNull()
+    }
+
+    /** Eine Menge als Text; auch als eigenes Objekt (QuantitativeValue): {"value": 4, "unitText": "Portionen"}. */
+    private fun quantity(element: JsonElement?): String? {
+        val value = (element as? JsonObject)?.let { text(it["value"]) } ?: return text(element)
+        return listOfNotNull(value, text(element["unitText"])).joinToString(" ")
     }
 
     private fun ingredients(element: JsonElement?): List<String> {
@@ -173,11 +197,15 @@ object RecipeJsonLdReader {
     private fun steps(element: JsonElement?, depth: Int): List<String> {
         if (element == null || depth > MAX_DEPTH) return emptyList()
         return when (element) {
-            is JsonPrimitive -> HtmlText.lines(element.content).map(::withoutNumber).filter { it.isNotEmpty() }
+            is JsonPrimitive -> stepLines(element.content)
             is JsonArray -> element.take(MAX_ITEMS).flatMap { steps(it, depth + 1) }
             is JsonObject -> {
                 val children = element["itemListElement"] ?: element["steps"]
-                if (children != null) {
+                val listed = element["item"]
+                if (children == null && listed is JsonObject) {
+                    // ListItem: Der Schritt selbst steht in „item“.
+                    steps(listed, depth + 1)
+                } else if (children != null) {
                     val inner = steps(children, depth + 1)
                     val name = HtmlText.inline(text(element["name"]))
                     if (name.isEmpty() || inner.isEmpty() || inner.first().startsWith(name)) {
@@ -187,30 +215,54 @@ object RecipeJsonLdReader {
                     }
                 } else {
                     val stepText = text(element["text"]) ?: text(element["name"]) ?: text(element["description"])
-                    HtmlText.lines(stepText).map(::withoutNumber).filter { it.isNotEmpty() }
+                    stepLines(stepText)
                 }
             }
-            else -> emptyList()
         }
     }
 
-    /** Fotos: Link, Liste von Links oder ImageObject; das breiteste zuerst, falls Breiten angegeben sind. */
-    private fun images(element: JsonElement?, baseUrl: String?, depth: Int): List<String> {
-        if (element == null || depth > 2) return emptyList()
+    private fun stepLines(value: String?): List<String> =
+        HtmlText.lines(value).flatMap(::splitNumbered).map(::withoutNumber).filter { it.isNotEmpty() }
+
+    /**
+     * Eine ganze Zubereitung in einer Zeile: „1. Mehl sieben. 2. Eier zugeben. 3. Backen.“ wird aufgeteilt, wenn sie mit 1
+     * beginnt und die Nummern ohne Lücke steigen. Bei nur zwei Nummern muss davor ein Satz enden („Stufe 2. Dann …“).
+     */
+    internal fun splitNumbered(line: String): List<String> {
+        if (!line.startsWith("1.") && !line.startsWith("1)")) return listOf(line)
+        val starts = mutableListOf(0)
+        for (match in NUMBER_INSIDE.findAll(line)) {
+            if (match.groupValues[1].toIntOrNull() == starts.size + 1) starts += match.range.first
+        }
+        val sentences = starts.drop(1).all { line.substring(0, it).trimEnd().last() in ".!?:;)" }
+        if (starts.size < 2 || (starts.size == 2 && !sentences)) return listOf(line)
+        return starts.mapIndexed { index, start -> line.substring(start, starts.getOrElse(index + 1) { line.length }).trim() }
+    }
+
+    /**
+     * Fotos: Link, Liste von Links, ImageObject oder Verweis auf eines in [byId]; das breiteste zuerst, falls Breiten
+     * angegeben sind.
+     */
+    private fun images(element: JsonElement?, baseUrl: String?, byId: Map<String, JsonObject>): List<String> {
         val found = mutableListOf<Pair<String, Int>>()
-        fun add(value: JsonElement?) {
+        fun add(value: JsonElement?, depth: Int) {
+            if (depth > MAX_DEPTH) return
             when (value) {
                 is JsonPrimitive -> absolute(value.content, baseUrl)?.let { found += it to 0 }
                 is JsonObject -> {
-                    val url = text(value["url"]) ?: text(value["contentUrl"]) ?: text(value["@id"])
-                    val width = text(value["width"])?.filter { it.isDigit() }?.take(6)?.toIntOrNull() ?: 0
+                    val id = text(value["@id"])
+                    val referred = if (value["url"] == null && value["contentUrl"] == null) id?.let { byId[it] } else null
+                    val image = referred ?: value
+                    // Eine Kennung mit Sprungmarke („…/#foto“) ist kein Link auf eine Bilddatei.
+                    val url = text(image["url"]) ?: text(image["contentUrl"]) ?: id?.takeIf { '#' !in it }
+                    val width = text(image["width"])?.filter { it.isDigit() }?.take(6)?.toIntOrNull() ?: 0
                     absolute(url, baseUrl)?.let { found += it to width }
                 }
-                is JsonArray -> value.take(MAX_ITEMS).forEach { add(it) }
-                else -> Unit
+                is JsonArray -> value.take(MAX_ITEMS).forEach { add(it, depth + 1) }
+                null -> Unit
             }
         }
-        add(element)
+        add(element, 0)
         return found.sortedByDescending { it.second }.map { it.first }.distinct().take(MAX_IMAGES)
     }
 
@@ -241,6 +293,8 @@ object RecipeJsonLdReader {
     private const val MAX_TAG_WORDS = 20
     private const val MAX_TAG_LENGTH = 30
     private const val MAX_IMAGES = 5
+    private const val MAX_IDS = 200
+    private val NUMBER_INSIDE = Regex("(?<=\\s)(\\d{1,2})[.)]\\s+(?=\\S)")
     private val TRAILING_COMMA = Regex(",\\s*([}\\]])")
     private val TEXT_COMMENT = Regex("<!--[^{\\[]*?-->")
     private val LANGUAGE = Regex("[a-z]{2}")

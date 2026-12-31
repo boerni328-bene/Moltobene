@@ -79,6 +79,8 @@ data class RecipeSummary(
     val createdAt: Long = 0L,
     val totalMinutes: Int? = null,
     val servings: Int? = null,
+    /** Eigene Einheit wie „Stück“; null bei Portionen. */
+    val servingsUnit: String? = null,
 )
 
 object RecipeIds {

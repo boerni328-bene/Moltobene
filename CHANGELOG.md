@@ -3,6 +3,43 @@
 Alle wichtigen Änderungen an der App werden hier festgehalten.
 Die neueste Version steht oben. Versionsschema: Major.Minor.Patch.
 
+## [0.79.0] – 2026-12-31 (versionCode 137)
+
+Eine große Runde durch die ganze App: Kochen, Kochbuch, Startseite, Übernehmen und Bearbeiten.
+
+### Neu
+- **Timer beim Kochen.** Nennt ein Schritt eine Zeit („20 Minuten köcheln“), steht darunter „Timer 20 Min.“. Ein Tipp startet ihn, die Restzeit läuft in der Kochleiste mit, auch mehrere Timer gleichzeitig. Ist er abgelaufen, klingelt das Gerät und die App meldet sich auf jedem Bildschirm, mit „+1 Min.“ zum Verlängern. Die App muss dafür geöffnet bleiben, der Bildschirm bleibt so lange an.
+- **Zutaten beim Schritt.** Unter dem aktuellen Schritt stehen die Zutaten, die er nennt, mit der umgerechneten Menge. Das Zurückblättern zur Zutatenliste entfällt.
+- **Zutaten teilen.** Unter den Zutaten lässt sich die Liste an eine andere App geben, z. B. als Einkaufszettel. Abgehakte Zutaten bleiben weg.
+- **Vorbereitung und Gesamtzeit eintragen.** Beides lässt sich jetzt im Rezept bearbeiten; bisher kam es nur aus übernommenen Rezepten.
+- **„Schnellste zuerst“** als Reihenfolge im Kochbuch.
+
+### Kochbuch und Startseite
+- Die Suche findet mehr: Wörter mitten im Wort („Kuchen“ findet „Apfelkuchen“), Schlagwörter und Quellen, unabhängig von Umlauten und „ß“. Treffer im Titel stehen oben. Ohne Treffer führt „Suche zurücksetzen“ zurück.
+- Foto-Karten zeigen Zeit und Portionen. „Rezept 2“ steht jetzt vor „Rezept 10“.
+- Ein laufender Teig steht auf der Startseite ganz oben über die volle Breite. „Zuletzt geöffnet“ zeigt Fotos und Titel zum Durchwischen.
+- „Hinzufügen“ wird beim Blättern zum Plus und verdeckt weniger.
+
+### Übernehmen
+- **Texte aus WhatsApp und sozialen Netzwerken:** Fettschrift mit Sternchen, Emojis, Kästchen („▢ 200 g Mehl“), nummerierte Emojis und Zeilen nur mit Schlagwörtern stören nicht mehr. Mehr Überschriften werden erkannt („Das braucht ihr“, „Und so geht’s“).
+- **Internetseiten:** Fehlen in den Daten der Seite Zutaten oder Zubereitung, ergänzt die App sie aus dem sichtbaren Text. Mehr Fotos werden gefunden; lässt sich eines nicht laden, folgt das nächste. Eine Zubereitung in einer einzigen Zeile wird in Schritte aufgeteilt.
+- Links gehen auch ohne „https://“. Geteilte Textdateien (.txt) werden gelesen.
+
+### Geändert
+- **Kochleiste:** Sie zeigt immer, wie viele Schritte es gibt. „Zurück“ und „Weiter“ sind ausgegraut, wenn es keinen weiteren Schritt gibt. Bei großer Schrift passt alles in eine Reihe.
+- **Rezept bearbeiten:** Titel und Foto stehen oben, die Wege zum Übernehmen hinter einem Knopf, „Speichern“ ist deutlicher.
+- Symbole über dem Foto haben eine eigene Fläche und sind auf jedem Bild lesbar.
+- **Große Schrift:** Im Kochbuch blättern Suche und Filter mit, so bleibt mehr Platz für die Rezepte. Der Schriftzug oben wird kleiner, statt zu verschwinden. Lange Wörter in Rezepttiteln werden richtig getrennt, und im Teigrechner stehen die Namen der Felder vollständig darüber.
+
+### Behoben
+- Umrechnen: „2 Dosen (à 400 g)“ ergibt beim Verdoppeln 4 Dosen à 400 g, nicht 4 Dosen à 800 g. Amerikanische Mengen wie „1-1/2 cups“ und Angaben wie „ca. 4 Portionen“ werden richtig gelesen.
+- Meldungen wie „Rezept gespeichert“ erscheinen über der Kochleiste und verdecken ihre Knöpfe nicht mehr.
+- Lange Links bei Quelle und Video sind am Rand nicht mehr angeschnitten.
+- Zeitplan: Eine korrigierte Uhrzeit rund um Mitternacht landet am richtigen Tag.
+- Sehr große Kochbücher lassen sich nach dem Sichern sicher wiederherstellen.
+- Ist der Speicher voll, sagt die App das, statt eine Änderung stillschweigend zu verlieren.
+- Suchen, Sortieren und Filtern laufen im Hintergrund, damit das Tippen auch mit sehr vielen Rezepten flüssig bleibt.
+
 ## [0.78.1] – 2026-11-21 (versionCode 136)
 
 ### Geändert

@@ -9,6 +9,7 @@ import com.moltobene.app.data.share.RecipeJsonLd
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Rezepte im Standard schema.org/Recipe, in den Spielarten der Koch-Portale (#54, #55). Alle Beispiele sind selbst geschrieben. */
@@ -184,8 +185,65 @@ class RecipeJsonLdReaderTest {
         assertEquals(90, RecipeDuration.minutes("PT90M"))
         assertEquals(45, RecipeDuration.minutes("45 Min."))
         assertEquals(75, RecipeDuration.minutes("1 Std. 15 Min."))
+        assertEquals(35, RecipeDuration.minutes("P0Y0M0DT0H35M0.000S"))
         assertNull(RecipeDuration.minutes("PT0M"))
         assertNull(RecipeDuration.minutes("bald"))
+    }
+
+    /** Das Foto steht nur einmal im „@graph“, das Rezept verweist darauf. */
+    @Test
+    fun fotoAlsVerweis() {
+        val recipe = read(
+            """
+            {"@graph":[
+              {"@type":"ImageObject","@id":"https://example.org/#foto","url":"https://example.org/bilder/suppe.jpg","width":1200},
+              {"@type":"Recipe","name":"Suppe","image":{"@id":"https://example.org/#foto"},"recipeIngredient":["1 Zwiebel"]}
+            ]}
+            """,
+        )
+        assertEquals(listOf("https://example.org/bilder/suppe.jpg"), recipe.imageUrls)
+        // Ein Verweis ohne Ziel ist kein Foto.
+        val lost = read("""{"@type":"Recipe","name":"Suppe","image":{"@id":"https://example.org/#foto"},"recipeIngredient":["1 Zwiebel"]}""")
+        assertTrue(lost.imageUrls.isEmpty())
+    }
+
+    @Test
+    fun schritteInListItem() {
+        val recipe = read(
+            """
+            {"@type":"Recipe","name":"Tee","recipeInstructions":{"@type":"ItemList","itemListElement":[
+              {"@type":"ListItem","position":1,"item":{"@type":"HowToStep","text":"Wasser kochen."}},
+              {"@type":"ListItem","position":2,"item":{"@type":"HowToStep","text":"Tee ziehen lassen."}}
+            ]}}
+            """,
+        )
+        assertEquals(listOf("Wasser kochen.", "Tee ziehen lassen."), recipe.steps)
+    }
+
+    @Test
+    fun nummerierteZubereitungInEinerZeile() {
+        val recipe = read("""{"@type":"Recipe","name":"Teig","recipeInstructions":"1. Mehl sieben. 2. Eier zugeben. 3. 20 Minuten backen."}""")
+        assertEquals(listOf("Mehl sieben.", "Eier zugeben.", "20 Minuten backen."), recipe.steps)
+        listOf("1. Mixer auf Stufe 2. einstellen", "Bei Stufe 1. rühren 2. warten", "1.5 Liter Wasser kochen").forEach {
+            assertEquals(listOf(it), RecipeJsonLdReader.splitNumbered(it))
+        }
+    }
+
+    @Test
+    fun doppeltVerschluesselteZeichen() {
+        val recipe = read(
+            """{"@type":"Recipe","name":"M&amp;uuml;sli","recipeIngredient":["&amp;frac12; Tasse Milch"],
+               "recipeInstructions":"&lt;p&gt;Alles mischen.&lt;/p&gt;&lt;p&gt;Ziehen lassen.&lt;/p&gt;"}""",
+        )
+        assertEquals("Müsli", recipe.title)
+        assertEquals(listOf("½ Tasse Milch"), recipe.ingredients)
+        assertEquals(listOf("Alles mischen.", "Ziehen lassen."), recipe.steps)
+    }
+
+    @Test
+    fun portionenAlsEigenesObjekt() {
+        val recipe = read("""{"@type":"Recipe","name":"Suppe","recipeIngredient":["1 Zwiebel"],"recipeYield":{"@type":"QuantitativeValue","value":4,"unitText":"Portionen"}}""")
+        assertEquals(4, recipe.servings)
     }
 
     private fun read(json: String, baseUrl: String? = null): WebRecipe {

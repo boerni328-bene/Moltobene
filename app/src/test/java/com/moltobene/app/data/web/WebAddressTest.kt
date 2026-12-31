@@ -34,6 +34,16 @@ class WebAddressTest {
     }
 
     @Test
+    fun eingetipptOhneHttps() {
+        assertEquals("https://www.example.org/rezept", WebAddress.fromInput(" www.example.org/rezept "))
+        assertEquals("https://example.org", WebAddress.fromInput("example.org"))
+        assertEquals("https://example.org/r?id=7", WebAddress.fromInput("https://example.org/r?id=7"))
+        listOf("Kein Link", "router", "drucker.local", "192.168.0.1", "javascript:alert(1)", "omas@example.org").forEach {
+            assertNull(it, WebAddress.fromInput(it))
+        }
+    }
+
+    @Test
     fun keineInternetseiteWirdAbgelehnt() {
         listOf(
             "",

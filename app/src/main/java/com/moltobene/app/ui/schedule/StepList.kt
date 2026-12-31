@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -79,6 +80,10 @@ internal enum class StepMark { DONE, CURRENT, UPCOMING }
 /** Abstand des Punkts von oben: auf Höhe der ersten Textzeile. */
 private val DOT_TOP = 14.dp
 private val RAIL = 18.dp
+
+/** Lange Uhrzeiten und Dauern (andere Sprachen) brechen um, statt dem Namen des Schritts den Platz zu nehmen. */
+private val TIME_MAX = 88.dp
+private val TRAILING_MAX = 112.dp
 
 /** Tag wie auf dem Handy eingestellt, z. B. „Sonntag, 22. Nov.“. */
 internal fun dayText(context: Context, millis: Long): String = DateUtils.formatDateTime(
@@ -182,7 +187,13 @@ internal fun StepLine(
                     }
                 } else {
                     Row(modifier = header, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                        Text(time, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = timeColor)
+                        Text(
+                            time,
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = timeColor,
+                            modifier = Modifier.widthIn(max = TIME_MAX),
+                        )
                         Text(
                             title,
                             style = MaterialTheme.typography.bodyMedium,
@@ -190,7 +201,12 @@ internal fun StepLine(
                             color = titleColor,
                             modifier = Modifier.weight(1f),
                         )
-                        Text(trailing, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        Text(
+                            trailing,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            modifier = Modifier.widthIn(max = TRAILING_MAX),
+                        )
                     }
                 }
                 below?.invoke()
@@ -256,10 +272,10 @@ internal fun DurationEditor(minutes: Int, hours: Boolean, name: String, onChange
     }
 }
 
-/** Uhrzeit korrigieren, wann ein Schritt fertig war (0.78.0); der Tag bleibt. Bei großer Schrift als Eingabe. */
+/** Uhrzeit korrigieren, wann ein Schritt fertig war (0.78.0); den Tag wählt [DoughRunPlanner.doneTime]. Bei großer Schrift als Eingabe. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun DoneTimeDialog(initial: Long, onPicked: (Long) -> Unit, onDismiss: () -> Unit) {
+internal fun DoneTimeDialog(initial: Long, onPicked: (hour: Int, minute: Int) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
     val start = remember(initial) { Instant.ofEpochMilli(initial).atZone(zone) }
@@ -270,9 +286,7 @@ internal fun DoneTimeDialog(initial: Long, onPicked: (Long) -> Unit, onDismiss: 
         title = { Text(stringResource(R.string.schedule_done_time_title)) },
         text = { if (largeText) TimeInput(state = state) else TimePicker(state = state) },
         confirmButton = {
-            TextButton(onClick = {
-                onPicked(start.withHour(state.hour).withMinute(state.minute).withSecond(0).toInstant().toEpochMilli())
-            }) { Text(stringResource(R.string.schedule_time_set)) }
+            TextButton(onClick = { onPicked(state.hour, state.minute) }) { Text(stringResource(R.string.schedule_time_set)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )

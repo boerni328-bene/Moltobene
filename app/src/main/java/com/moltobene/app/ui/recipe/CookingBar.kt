@@ -2,6 +2,8 @@ package com.moltobene.app.ui.recipe
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -24,10 +26,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -53,20 +58,30 @@ internal class CookingBarData(
     val onPrevious: () -> Unit,
     val onRead: () -> Unit,
     val onNext: () -> Unit,
-)
+    /** Laufende Timer neben dem Status; null, wenn keiner läuft. Oben in der Leiste (Handy quer) ist dafür kein Platz. */
+    val timers: (@Composable () -> Unit)? = null,
+) {
+    /** „Zurück“ und „Weiter“ sind nur bedienbar, wenn es einen Schritt davor bzw. danach gibt. */
+    val canGoBack: Boolean get() = hasSteps && stepNumber != null && stepNumber > 1
+    val canGoOn: Boolean get() = hasSteps && (stepNumber == null || stepNumber < stepCount)
+}
 
 /**
  * Übergabe der Kochleiste an die obere Leiste: Nur diese liest [data]. Eine Änderung baut deshalb nur die Leiste neu
- * auf, nicht das Rezept.
+ * auf, nicht das Rezept. Umgekehrt erfährt der Bildschirm so, wie hoch die Leiste unten ist.
  */
 internal class CookingBarHolder {
     var data by mutableStateOf<CookingBarData?>(null)
+
+    /** Höhe der Kochleiste unten in Pixeln, 0 ohne Leiste: Meldungen erscheinen darüber und verdecken keine Knöpfe. */
+    var bottomHeight by mutableIntStateOf(0)
 }
 
-/** Status der Kochleiste als Text: eine Kurzmeldung, sonst „Schritt 2 von 5“. */
+/** Status der Kochleiste als Text: eine Kurzmeldung, sonst „Schritt 2 von 5“, vor dem Kochen „5 Schritte“. */
 @Composable
-internal fun CookingBarData.statusText(): String? =
-    message ?: stepNumber?.let { stringResource(R.string.cook_step_of, it, stepCount) }
+internal fun CookingBarData.statusText(): String? = message
+    ?: stepNumber?.let { stringResource(R.string.cook_step_of, it, stepCount) }
+    ?: if (hasSteps) pluralStringResource(R.plurals.cook_step_count, stepCount, stepCount) else null
 
 /** Kochleiste in der oberen Leiste (Handy quer): „Zurück“, „Weiter“, Mikrofon und Vorlesen als Symbole. */
 @Composable
@@ -77,10 +92,10 @@ internal fun CookingBarTop(bar: CookingBarData) {
     )
     val readIcon = if (bar.speaking) R.drawable.ic_stop else R.drawable.ic_volume_up
     val readDescription = stringResource(if (bar.speaking) R.string.cook_bar_stop_description else R.string.cook_bar_read_description)
-    FilledTonalIconButton(onClick = bar.onPrevious, enabled = bar.hasSteps) {
+    FilledTonalIconButton(onClick = bar.onPrevious, enabled = bar.canGoBack) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.cook_bar_previous_description))
     }
-    FilledIconButton(onClick = bar.onNext, enabled = bar.hasSteps) {
+    FilledIconButton(onClick = bar.onNext, enabled = bar.canGoOn) {
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.cook_bar_next_description))
     }
     val micModifier = Modifier.semantics { contentDescription = microphoneDescription }
@@ -100,17 +115,16 @@ internal fun CookingBarTop(bar: CookingBarData) {
 
 /**
  * Kochleiste (#79, #89): „Zurück“ und „Weiter“ nebeneinander – „Weiter“ ist der häufigste Knopf, deshalb betont –, davon
- * getrennt ganz rechts das Mikrofon (Spracheingabe, #80) und „Vorlesen“ als Lautsprecher-Symbol (beim Vorlesen als „Anhalten“-Symbol, Wunsch vom 14.10.2026). Darüber steht, welcher Schritt gerade dran ist
- * („Schritt 2 von 5“, als Text, nicht nur Farbe). Mindestens 64 dp hoch. Bei großer Schrift stehen „Zurück“ und „Weiter“
- * oben, „Vorlesen“ darunter rechts, damit kein Wort mitten im Wort umbricht. Das Vorlesen startet nur auf Antippen.
+ * getrennt ganz rechts das Mikrofon (Spracheingabe, #80) und „Vorlesen“ als Lautsprecher-Symbol (beim Vorlesen als
+ * „Anhalten“-Symbol, Wunsch vom 14.10.2026). Darüber steht, welcher Schritt gerade dran ist („Schritt 2 von 5“, als Text,
+ * nicht nur Farbe), daneben laufende Timer. Mindestens 64 dp hoch. Bei großer Schrift werden „Zurück“ und „Weiter“ zu Pfeilen,
+ * damit alles in eine Reihe passt und das Rezept mehr Platz behält. Das Vorlesen startet nur auf Antippen.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CookingBar(bar: CookingBarData) {
     val hasSteps = bar.hasSteps
     val speaking = bar.speaking
-    val stepNumber = bar.stepNumber
-    val stepCount = bar.stepCount
-    val message = bar.message
     val voiceHint = bar.voiceHint
     val microphoneOn = bar.microphoneOn
     val onMicrophone = bar.onMicrophone
@@ -131,14 +145,24 @@ internal fun CookingBar(bar: CookingBarData) {
             modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            val status = message ?: stepNumber?.let { stringResource(R.string.cook_step_of, it, stepCount) }
-            if (status != null) {
-                Text(
-                    text = status,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                    textAlign = TextAlign.Center,
-                )
+            val status = bar.statusText()
+            if (status != null || bar.timers != null) {
+                // Status und Timer teilen sich eine Reihe, damit dem Rezept nicht noch mehr Platz fehlt.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.m, Alignment.CenterHorizontally),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    if (status != null) {
+                        Text(
+                            text = status,
+                            style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            textAlign = TextAlign.Center,
+                        )
+                    }
+                    bar.timers?.invoke()
+                }
             }
             if (voiceHint != null) {
                 Text(
@@ -151,18 +175,25 @@ internal fun CookingBar(bar: CookingBarData) {
             }
             if (compact) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    BarButton(previous, previousDescription, hasSteps, onPrevious)
-                    BarButton(next, nextDescription, hasSteps, onNext, primary = true)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    Spacer(Modifier.weight(1f))
+                    FilledTonalButton(
+                        onClick = onPrevious,
+                        enabled = bar.canGoBack,
+                        contentPadding = PaddingValues(Spacing.xs),
+                        modifier = Modifier.width(64.dp).heightIn(min = 64.dp).semantics { contentDescription = previousDescription },
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, modifier = Modifier.size(36.dp)) }
+                    Button(
+                        onClick = onNext,
+                        enabled = bar.canGoOn,
+                        contentPadding = PaddingValues(Spacing.xs),
+                        modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = nextDescription },
+                    ) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, modifier = Modifier.size(36.dp)) }
                     BarIconButton(microphoneIcon, microphoneDescription, true, onMicrophone, active = microphoneOn)
                     BarIconButton(readIcon, readDescription, hasSteps, onRead)
                 }
             } else {
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    BarButton(previous, previousDescription, hasSteps, onPrevious)
-                    BarButton(next, nextDescription, hasSteps, onNext, primary = true)
+                    BarButton(previous, previousDescription, bar.canGoBack, onPrevious)
+                    BarButton(next, nextDescription, bar.canGoOn, onNext, primary = true)
                     // Lücke, damit „Vorlesen“ getrennt von den beiden Schritt-Knöpfen ganz rechts steht.
                     Spacer(Modifier.width(Spacing.m))
                     BarIconButton(microphoneIcon, microphoneDescription, true, onMicrophone, active = microphoneOn)

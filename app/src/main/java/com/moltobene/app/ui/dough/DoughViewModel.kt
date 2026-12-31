@@ -42,6 +42,7 @@ import com.moltobene.app.data.dough.SectionKind
 import com.moltobene.app.data.dough.StepDetail
 import com.moltobene.app.data.dough.YeastKind
 import com.moltobene.app.data.dough.YieldKind
+import com.moltobene.app.data.guardWrite
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
@@ -88,7 +89,7 @@ class AndroidDoughTexts(private val context: Context) : DoughTexts {
             LineRole.WATER -> R.string.dough_ingredient_water
             LineRole.SALT -> R.string.dough_ingredient_salt
             LineRole.OIL -> R.string.dough_ingredient_oil
-            LineRole.YEAST -> yeastName(yeastKind)
+            LineRole.YEAST -> yeastIngredient(yeastKind)
             LineRole.SEMOLINA -> R.string.dough_ingredient_semolina
             LineRole.EGG -> R.string.dough_ingredient_egg
             LineRole.YOLK -> R.string.dough_ingredient_yolk
@@ -222,6 +223,13 @@ class AndroidDoughTexts(private val context: Context) : DoughTexts {
             YeastKind.INSTANT_DRY -> R.string.dough_yeast_instant
             YeastKind.ACTIVE_DRY -> R.string.dough_yeast_active
         }
+
+        /** Hinter einer Menge, im Englischen klein: “1.1 g fresh yeast”. */
+        fun yeastIngredient(kind: YeastKind): Int = when (kind) {
+            YeastKind.FRESH -> R.string.dough_ingredient_yeast_fresh
+            YeastKind.INSTANT_DRY -> R.string.dough_ingredient_yeast_instant
+            YeastKind.ACTIVE_DRY -> R.string.dough_ingredient_yeast_active
+        }
     }
 }
 
@@ -233,6 +241,9 @@ class DoughViewModel(
 ) : ViewModel() {
 
     private val texts = AndroidDoughTexts(context.applicationContext)
+
+    /** true, wenn das Rezept nicht gespeichert werden konnte; die Oberfläche meldet es und setzt es zurück. */
+    var writeFailed by mutableStateOf(false)
 
     /** „Gewichte“ aus den Einstellungen (Gramm oder Unzen); folgt ihrer Änderung, auch bei offenem Teigrechner. */
     var weightUnit by mutableStateOf(preferences.weightUnit.value ?: WeightUnit.GRAMS)
@@ -378,8 +389,10 @@ class DoughViewModel(
     private fun save(draft: DoughDraft, onSaved: (String) -> Unit) {
         val recipe = draft.toRecipe(UUID.randomUUID().toString(), System.currentTimeMillis())
         viewModelScope.launch {
-            repository.save(recipe)
-            onSaved(recipe.id)
+            guardWrite({ writeFailed = true }) {
+                repository.save(recipe)
+                onSaved(recipe.id)
+            }
         }
     }
 

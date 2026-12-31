@@ -77,6 +77,16 @@ class RecipeFileTest {
     }
 
     @Test
+    fun einfacheTextdatei() {
+        assertEquals("Zutaten\n2 Eier", IncomingRecipeFile.plainText("Zutaten\n2 Eier\n".toByteArray()))
+        assertEquals("Käse", IncomingRecipeFile.plainText("Käse".toByteArray(Charsets.ISO_8859_1)))
+        assertNull(IncomingRecipeFile.plainText("""{"@type":"Recipe"}""".toByteArray()))
+        assertNull(IncomingRecipeFile.plainText("<!DOCTYPE html><p>Brot</p>".toByteArray()))
+        assertNull(IncomingRecipeFile.plainText(byteArrayOf(0, 1, 2, 3)))
+        assertNull(IncomingRecipeFile.plainText("  ".toByteArray()))
+    }
+
+    @Test
     fun nurEingebetteteFotos() {
         assertArrayEquals(byteArrayOf(1, 2, 3), EmbeddedImage.decode("data:image/jpeg;base64,AQID"))
         assertNull(EmbeddedImage.decode("data:image/svg+xml;base64,AQID"))

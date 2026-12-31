@@ -11,6 +11,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -31,6 +32,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performSemanticsAction
@@ -47,6 +49,7 @@ import com.moltobene.app.MoltobeneApplication
 import com.moltobene.app.R
 import com.moltobene.app.data.CollectionSort
 import com.moltobene.app.data.CookingTextSize
+import com.moltobene.app.data.cooking.TimerAlarm
 import com.moltobene.app.data.voice.VoiceCommand
 import com.moltobene.app.data.Appearance
 import com.moltobene.app.data.Palette
@@ -56,6 +59,7 @@ import com.moltobene.app.data.basics.BasicRecipes
 import com.moltobene.app.data.knowhow.KnowHow
 import com.moltobene.app.data.ThemeMode
 import com.moltobene.app.data.share.RecipeJsonLd
+import com.moltobene.app.ui.recipe.formatTimer
 import com.moltobene.app.ui.whatsnew.WhatsNew
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -101,6 +105,8 @@ class AppTourTest(private val variant: DisplayVariant) {
 
         input(R.string.field_title, "Gemüsesuppe")
         input(R.string.servings, "4")
+        input(R.string.field_prep_minutes, "15")
+        input(R.string.field_total_minutes, "40")
         input(R.string.ingredients, "2 Karotten\n1 Stange Lauch\n3 Kartoffeln\n1 l Gemüsebrühe")
         input(R.string.instructions, "Gemüse putzen und klein schneiden.\nIn der Brühe 20 Minuten köcheln lassen.")
         input(R.string.source, "Notizbuch")
@@ -109,6 +115,9 @@ class AppTourTest(private val variant: DisplayVariant) {
         composeRule.onNodeWithText(text(R.string.save)).performClick()
         waitForText("1 l Gemüsebrühe")
         composeRule.onNodeWithText("Gemüsesuppe").assertIsDisplayed()
+        val saved = runBlocking { container().repository.getAll().single() }
+        assertEquals(15, saved.prepMinutes)
+        assertEquals(40, saved.totalMinutes)
         screenshot("04-rezept-gespeichert")
 
         composeRule.onNodeWithContentDescription(text(R.string.back)).performClick()
@@ -152,11 +161,19 @@ class AppTourTest(private val variant: DisplayVariant) {
         // Bei großer Schrift sind nur wenige Karten sichtbar; die Liste lädt träge, daher zum Rezept scrollen.
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(SampleRecipes.POTATO_SALAD))
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(SampleRecipes.TOMATO_SAUCE))
+        // „Schnellste zuerst“ (0.79.0): Rezepte mit Zeitangabe zuerst, die Liste springt nach oben.
+        showCollectionHeader()
+        composeRule.onNodeWithContentDescription(text(R.string.sort_menu)).performClick()
+        waitForText(text(R.string.sort_fastest))
+        composeRule.onNodeWithText(text(R.string.sort_fastest)).performClick()
+        composeRule.waitUntil(TIMEOUT_MILLIS) { runBlocking { container().preferences.collectionSort() } == CollectionSort.FASTEST }
+        showCollectionHeader()
         composeRule.onNodeWithContentDescription(text(R.string.sort_menu)).performClick()
         waitForText(text(R.string.sort_title))
         composeRule.onNodeWithText(text(R.string.sort_title)).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) { runBlocking { container().preferences.collectionSort() } == CollectionSort.TITLE }
 
+        showCollectionHeader()
         composeRule.onNode(hasSetTextAction()).performTextInput("Tomate")
         waitUntilGone(SampleRecipes.POTATO_SALAD)
         waitForText(SampleRecipes.TOMATO_SAUCE)
@@ -166,6 +183,11 @@ class AppTourTest(private val variant: DisplayVariant) {
         composeRule.onNode(hasSetTextAction()).performTextInput("Zimtschnecken")
         waitForText(text(R.string.search_no_results))
         screenshot("10-suche-ohne-treffer")
+
+        // „Suche zurücksetzen“ bringt alle Rezepte zurück.
+        composeRule.onNodeWithText(text(R.string.search_reset)).performSemanticsAction(SemanticsActions.OnClick)
+        waitUntilGone(text(R.string.search_no_results))
+        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(SampleRecipes.POTATO_SALAD))
     }
 
     /** Ruhiger Hinweis zum Sichern (#51): ab 10 ungesicherten Rezepten, führt zu den Einstellungen, lässt sich ausblenden. */
@@ -410,9 +432,10 @@ class AppTourTest(private val variant: DisplayVariant) {
         addSampleRecipes()
         openRecipe(SampleRecipes.TOMATO_SAUCE)
         waitForText("800 g reife Tomaten")
+        composeRule.onNodeWithContentDescription(text(R.string.cook_bar_previous_description)).assertIsNotEnabled()
         screenshot("12m-kochleiste")
 
-        composeRule.onNodeWithText(text(R.string.cook_bar_next)).performClick()
+        nextStep()
         composeRule.onNodeWithContentDescription(text(R.string.cook_bar_read_description)).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) { speech.spoken.isNotEmpty() }
         val first = speech.spoken.first()
@@ -423,13 +446,76 @@ class AppTourTest(private val variant: DisplayVariant) {
         composeRule.onNodeWithContentDescription(text(R.string.cook_bar_stop_description)).performClick()
         waitForDescription(text(R.string.cook_bar_read_description))
 
-        // Schritt 2 und 3, danach keine Schleife.
-        composeRule.onNodeWithText(text(R.string.cook_bar_next)).performClick()
-        composeRule.onNodeWithText(text(R.string.cook_bar_next)).performClick()
-        composeRule.onNodeWithText(text(R.string.cook_bar_next)).performClick()
-        waitForText(text(R.string.cook_last_step))
+        // Schritt 2 und 3, danach keine Schleife: „Weiter“ ist am letzten Schritt ausgegraut.
+        nextStep()
+        nextStep()
+        waitForText(text(R.string.cook_step_of, 3, 3))
+        composeRule.onNodeWithContentDescription(text(R.string.cook_bar_next_description)).assertIsNotEnabled()
         screenshot("12o-kochleiste-letzter-schritt")
-        composeRule.onNodeWithText(text(R.string.cook_bar_previous)).performClick()
+        composeRule.onNodeWithContentDescription(text(R.string.cook_bar_previous_description)).performClick()
+        waitForText(text(R.string.cook_step_of, 2, 3))
+    }
+
+    /**
+     * Timer beim Kochen (0.79.0): Unter Schritt 2 („20 Minuten“) startet ein Tipp den Timer, er läuft in der Kochleiste mit
+     * und lässt sich beenden. Unter dem aktuellen Schritt stehen seine Zutaten. Ein abgelaufener Timer meldet sich auf
+     * jedem Bildschirm und lässt sich verlängern (hier stumm).
+     */
+    @Test
+    fun timerUndZutatenImSchritt() {
+        var ringing = false
+        container().timerAlarm = object : TimerAlarm {
+            override fun start() {
+                ringing = true
+            }
+
+            override fun stop() {
+                ringing = false
+            }
+        }
+        val timers = container().cookingTimers
+        try {
+            addSampleRecipes()
+            openRecipe(SampleRecipes.TOMATO_SAUCE)
+            waitForText("800 g reife Tomaten")
+            nextStep()
+            nextStep()
+            waitForText(text(R.string.cook_step_of, 2, 3))
+            // Der Schritt nennt Tomaten: Ihre Menge steht direkt darunter.
+            waitForText("800 g reife Tomaten", substring = true)
+            val locale = activity.resources.configuration.locales[0]
+            val start = text(R.string.timer_start, formatTimer(20 * 60, locale))
+            composeRule.onNodeWithText(start).performScrollTo().assertIsDisplayed()
+            screenshot("12x-schritt-mit-zutaten-und-timer")
+
+            composeRule.onNodeWithText(start).performSemanticsAction(SemanticsActions.OnClick)
+            composeRule.waitUntil(TIMEOUT_MILLIS) { timers.timers.value.size == 1 }
+            waitForText(text(R.string.timer_hint))
+            screenshot("12y-timer-laeuft")
+            assertTrue(windowKeepsScreenOn())
+
+            composeRule.onAllNodesWithContentDescription(text(R.string.timer_running)).onFirst().performSemanticsAction(SemanticsActions.OnClick)
+            waitForText(text(R.string.timer_title))
+            screenshot("12y1-timer-fenster")
+            composeRule.onNodeWithText(text(R.string.timer_stop)).performClick()
+            composeRule.waitUntil(TIMEOUT_MILLIS) { timers.timers.value.isEmpty() }
+
+            // Abgelaufen, während das Kochbuch offen ist.
+            pressBack()
+            waitForDescription(text(R.string.settings_title))
+            timers.start("timer-test", SampleRecipes.TOMATO_SAUCE, step = 2, seconds = 1)
+            waitForText(text(R.string.timer_finished))
+            assertTrue(ringing)
+            screenshot("12z-timer-abgelaufen")
+            composeRule.onNodeWithText(text(R.string.timer_extend, formatTimer(60, locale))).performClick()
+            waitUntilGone(text(R.string.timer_finished))
+            assertFalse(ringing)
+            assertEquals(1, timers.timers.value.size)
+        } finally {
+            timers.timers.value.forEach { timers.stop(it.id) }
+        }
+        composeRule.waitForIdle()
+        assertFalse(windowKeepsScreenOn())
     }
 
     /**
@@ -446,7 +532,7 @@ class AppTourTest(private val variant: DisplayVariant) {
         waitForText("800 g reife Tomaten")
         // Vor dem ersten Vorlesen gehört den Kopfhörertasten noch keine Sitzung der App (Musik-Apps behalten sie).
         composeRule.waitUntil(TIMEOUT_MILLIS) { mediaSession().isEmpty() }
-        composeRule.onNodeWithText(text(R.string.cook_bar_next)).performClick()
+        nextStep()
         composeRule.onNodeWithContentDescription(text(R.string.cook_bar_read_description)).performClick()
         composeRule.waitUntil(TIMEOUT_MILLIS) { speech.spoken.isNotEmpty() }
         waitForDescription(text(R.string.cook_bar_stop_description))
@@ -551,7 +637,7 @@ class AppTourTest(private val variant: DisplayVariant) {
         addSampleRecipes()
         openRecipe(SampleRecipes.TOMATO_SAUCE)
         waitForText("800 g reife Tomaten")
-        composeRule.onNodeWithText(text(R.string.cook_bar_next)).performClick()
+        nextStep()
         composeRule.onNodeWithContentDescription(text(R.string.cook_bar_read_description)).performClick()
         waitForText(text(R.string.settings_title))
         screenshot("12p-vorlesen-ohne-stimme")
@@ -694,6 +780,8 @@ class AppTourTest(private val variant: DisplayVariant) {
             runBlocking { container().repository.getAll().any { it.favorite } }
         }
         composeRule.onNodeWithContentDescription(text(R.string.back)).performClick()
+        waitForDescription(text(R.string.settings_title))
+        showCollectionHeader()
         waitForText(text(R.string.filter_favorites))
         screenshot("14d-sammlung-favorit")
 
@@ -701,6 +789,7 @@ class AppTourTest(private val variant: DisplayVariant) {
         waitForText(SampleRecipes.TOMATO_SAUCE)
         composeRule.onNodeWithText(SampleRecipes.POTATO_SALAD).assertDoesNotExist()
         clickVisible(text(R.string.filter_all))
+        showCollectionHeader()
         // Die Ansicht bleibt gemerkt; hier immer auf die Liste und zurück.
         if (composeRule.onAllNodesWithContentDescription(text(R.string.view_as_list)).fetchSemanticsNodes().isNotEmpty()) {
             clickVisible(text(R.string.view_as_list))
@@ -1085,8 +1174,11 @@ class AppTourTest(private val variant: DisplayVariant) {
         val sauces = text(R.string.tag_filter_chip, text(R.string.tag_sauce), 1)
         val large = variant == DisplayVariant.LARGE_TEXT
         // Die Sammlung kann bei großer Schrift nicht alles zugleich zeigen; Rezepte werden darum gezielt angesteuert.
+        waitForDescription(text(R.string.settings_title))
+        showCollectionHeader()
         waitForText(if (large) text(R.string.tag_filter_all) else sauces)
         composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(SampleRecipes.POTATO_SALAD))
+        showCollectionHeader()
         if (large) {
             composeRule.onNodeWithText(text(R.string.tag_filter_all)).performScrollTo().performClick()
             waitForText(sauces)
@@ -1210,8 +1302,11 @@ class AppTourTest(private val variant: DisplayVariant) {
         waitForText("800 g reife Tomaten")
         composeRule.onNodeWithContentDescription(text(R.string.edit_recipe)).performClick()
         waitForField(R.string.field_title)
+        // Vorbereitung und Gesamtzeit lassen sich eintragen (0.79.0); hier nur ansehen.
+        field(R.string.field_total_minutes).performScrollTo().assertIsDisplayed()
+        screenshot("17b-bearbeiten")
 
-        composeRule.onNodeWithText(text(R.string.import_from_photo)).performScrollTo().performClick()
+        openImportFromPhoto("17c-uebernehmen-menue")
         waitForText(text(R.string.ocr_from_recipe_photo))
         // Mit 200 % Schrift liegt die Auswahl unter dem Erklärtext; im Fenster wird dafür geblättert.
         composeRule.onNodeWithText(text(R.string.ocr_from_recipe_photo)).performScrollTo().performClick()
@@ -1251,7 +1346,7 @@ class AppTourTest(private val variant: DisplayVariant) {
         composeRule.onNodeWithContentDescription(text(R.string.edit_recipe)).performClick()
         waitForField(R.string.field_title)
 
-        composeRule.onNodeWithText(text(R.string.import_from_photo)).performScrollTo().performClick()
+        openImportFromPhoto()
         waitForText(text(R.string.ocr_from_recipe_photo))
         composeRule.onNodeWithText(text(R.string.ocr_from_recipe_photo)).performScrollTo().performClick()
         waitForText(text(R.string.area_recognize))
@@ -1590,6 +1685,30 @@ class AppTourTest(private val variant: DisplayVariant) {
         composeRule.waitForIdle()
     }
 
+    /**
+     * Zeigt den Kopf des Kochbuchs (Suche, Sortieren, Filter): Bei großer Schrift blättert er mit der Liste weg, sonst
+     * steht er fest.
+     */
+    private fun showCollectionHeader() {
+        composeRule.waitForIdle()
+        if (variant == DisplayVariant.LARGE_TEXT) composeRule.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
+        composeRule.waitForIdle()
+    }
+
+    /** „Weiter“ in der Kochleiste; bei großer Schrift ein Pfeil, deshalb über die Beschreibung. */
+    private fun nextStep() {
+        composeRule.onNodeWithContentDescription(text(R.string.cook_bar_next_description)).performClick()
+        composeRule.waitForIdle()
+    }
+
+    /** Im Formular: „Rezept übernehmen“ öffnen und „Aus Foto übernehmen“ wählen. */
+    private fun openImportFromPhoto(screenshot: String? = null) {
+        composeRule.onNodeWithText(text(R.string.import_recipe)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitForText(text(R.string.import_from_photo))
+        if (screenshot != null) screenshot(screenshot)
+        composeRule.onNodeWithText(text(R.string.import_from_photo)).performClick()
+    }
+
     /** Verlässt die Einstellungen: Ist eine Gruppe offen, führt Zurück erst zur Liste, dann aus den Einstellungen. */
     private fun leaveSettings() {
         composeRule.waitForIdle()
@@ -1658,6 +1777,10 @@ class AppTourTest(private val variant: DisplayVariant) {
         return on
     }
 
+    /** Lässt ein laufender Timer den Bildschirm an (Schalter am Fenster statt an einer Ansicht)? */
+    private fun windowKeepsScreenOn(): Boolean =
+        activity.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+
     private fun View.keepsScreenOn(): Boolean =
         keepScreenOn || (this is ViewGroup && (0 until childCount).any { getChildAt(it).keepsScreenOn() })
 
@@ -1671,8 +1794,10 @@ class AppTourTest(private val variant: DisplayVariant) {
     private fun addSampleRecipes() = runBlocking { SampleRecipes.addTo(container(), activity) }
 
     private fun openRecipe(title: String) {
-        waitForText(SampleRecipes.POTATO_SALAD)
-        composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(title))
+        // Bei großer Schrift liegt das Rezept oft unterhalb des sichtbaren Teils: blättern, bis die Liste es kennt.
+        composeRule.waitUntil(TIMEOUT_MILLIS) {
+            runCatching { composeRule.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(title)) }.isSuccess
+        }
         // Direkt auslösen statt antippen: Ganz unten liegen die Knöpfe „Rezept übernehmen“ und
         // „Rezept hinzufügen“ über der Liste, ein Tipp in die Mitte des Eintrags kann sie treffen.
         composeRule.onNodeWithText(title).performSemanticsAction(SemanticsActions.OnClick)
@@ -1705,7 +1830,7 @@ class AppTourTest(private val variant: DisplayVariant) {
     }
 
     private fun waitForField(@StringRes label: Int) = composeRule.waitUntil(TIMEOUT_MILLIS) {
-        composeRule.onAllNodes(hasSetTextAction() and hasText(text(label))).fetchSemanticsNodes().isNotEmpty()
+        composeRule.onAllNodes(hasSetTextAction() and (hasText(text(label)) or hasContentDescription(text(label)))).fetchSemanticsNodes().isNotEmpty()
     }
 
     private fun waitUntilGone(value: String, substring: Boolean = false) = composeRule.waitUntil(TIMEOUT_MILLIS) {

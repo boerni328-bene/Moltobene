@@ -27,7 +27,12 @@ object RecipeTextParser {
     // Überschriften werden ohne Akzente verglichen (siehe [isIngredientHeading]): Mit einem falschen Sprachpaket
     // gelesen, wird aus „Elaboración“ z. B. „Elaboraciön“.
     private val INGREDIENT_HEADING = Regex(
-        "^(zutaten|ingredients?|ingredienti|ingredientes|einkaufsliste)\\b.{0,40}$",
+        "^(zutaten|zutatenliste|ingredients?|ingredienti|ingredientes|einkaufsliste)\\b.{0,40}$",
+        RegexOption.IGNORE_CASE,
+    )
+    /** Mit Artikel nur als ganze Zeile: „Die Zutaten für 4 Personen“, aber nicht „Die Zutaten verrühren.“ */
+    private val INGREDIENT_HEADING_WITH_ARTICLE = Regex(
+        "^(die|alle|the|gli|les|los)\\s+(zutaten|ingredients|ingredienti|ingredientes)(\\s+(im uberblick|(fur|for|per|pour|para)\\b.{0,30}))?$",
         RegexOption.IGNORE_CASE,
     )
     // „Sie brauchen:“, „You will need:“, auch „Für dieses Rezept brauchst du:“ oder „For this recipe, you will need:“
@@ -36,6 +41,7 @@ object RecipeTextParser {
         "^((fur|for|per|pour|para)\\s+(dieses|das|this|the|questa|la|cette|esta)\\s+(rezept|recipe|ricetta|recette|receta),?\\s+)?" +
             "(sie brauchen|das brauchen sie|sie benotigen|man braucht|was man braucht|du brauchst|brauchst du|braucht man|" +
             "brauchen sie|benotigst du|benotigt man|benotigen sie|" +
+            "das braucht ihr|ihr braucht|braucht ihr|das brauchst du|das braucht man|das benotigt ihr|ihr benotigt|das benotigst du|" +
             "you need|you will need|you'll need|what you need|what you'll need|here's what you need|here's what you'll need|" +
             "occorrente|occorre|occorrono|servono|ti servono|il vous faut|il faut|vous aurez besoin de|" +
             "necesitas|necesitaras|se necesita|necesitaremos)" +
@@ -43,9 +49,15 @@ object RecipeTextParser {
         RegexOption.IGNORE_CASE,
     )
     private val STEPS_HEADING = Regex(
-        "^(zubereitung|anleitung|so (einfach |schnell |leicht )?geht'?s|so wird'?s gemacht|arbeitsschritte|instructions?|directions?|method|" +
+        "^(zubereitung|zubereitungsschritte|anleitung|(und )?so (einfach |schnell |leicht )?geht'?s|(und )?so wird'?s gemacht|" +
+            "arbeitsschritte|instructions?|directions?|method|" +
             "preparation|steps|preparazione|procedimento|realisation|preparacion|elaboracion|" +
             "instrucciones|modo de preparacion)\\b[^0-9]{0,30}$",
+        RegexOption.IGNORE_CASE,
+    )
+    /** Nur als ganze Zeile, denn so kann auch ein Schritt beginnen („Die Zubereitung ist einfach.“). */
+    private val STEPS_HEADING_WHOLE = Regex(
+        "^(die zubereitung|(und )?so geht es|so wird es gemacht|schritt fur schritt|the method|step by step|la preparazione|la preparation|la preparacion)$",
         RegexOption.IGNORE_CASE,
     )
     private val TIME_WORDS = Regex("(zeit|time|tempo|temps|tiempo)", RegexOption.IGNORE_CASE)
@@ -139,7 +151,7 @@ object RecipeTextParser {
      * deshalb ist eine Zeile mit Satzende ein eigener Schritt.
      */
     fun parse(text: String, language: String? = null, typed: Boolean = false): ParsedRecipe {
-        val lines = cleanLines(text)
+        val lines = cleanLines(if (typed) ChatText.clean(text) else text)
         val content = lines.indices.filter { lines[it].isNotEmpty() }
         if (content.isEmpty()) return EMPTY
 
@@ -371,12 +383,13 @@ object RecipeTextParser {
 
     internal fun isIngredientHeading(line: String): Boolean {
         val text = withoutAccents(line.trimEnd(':').trim())
-        return INGREDIENT_HEADING.matches(text) || NEEDS_HEADING.matches(text)
+        return INGREDIENT_HEADING.matches(text) || INGREDIENT_HEADING_WITH_ARTICLE.matches(text) || NEEDS_HEADING.matches(text)
     }
 
     internal fun isStepsHeading(line: String): Boolean {
         val text = line.trimEnd(':').trim()
-        return STEPS_HEADING.matches(withoutAccents(text)) && !TIME_WORDS.containsMatchIn(text)
+        val plain = withoutAccents(text)
+        return (STEPS_HEADING.matches(plain) || STEPS_HEADING_WHOLE.matches(plain)) && !TIME_WORDS.containsMatchIn(text)
     }
 
     /** „Préparation“ → „Preparation“, „Elaboraciön“ → „Elaboracion“; typografische Apostrophe wie „wird’s“ → „wird's“. */
@@ -505,7 +518,11 @@ object RecipeTextParser {
             }
         } else {
             // Leerzeilen der Texterkennung sind unzuverlässig: Ein Schritt endet erst nach einem Satzende.
-            for (line in lines) {
+            for (raw in lines) {
+                // In eingefügtem Text ist jeder Punkt einer Aufzählung ein eigener Schritt.
+                val bullet = typed && BULLET.containsMatchIn(raw)
+                if (bullet) close()
+                val line = if (bullet) raw.replace(BULLET, "").trim() else raw
                 if (line.isEmpty()) {
                     val text = current.trimEnd()
                     if (text.isNotEmpty() && text.last() in ".!?:)…") close()

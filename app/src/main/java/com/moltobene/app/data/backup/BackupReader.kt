@@ -22,11 +22,15 @@ import java.util.zip.ZipInputStream
  */
 class BackupReader(private val limits: Limits = Limits()) {
 
+    /**
+     * Schutz vor manipulierten Dateien, weit über jedem echten Kochbuch: Eine selbst erstellte Sicherung muss sich immer
+     * wieder lesen lassen. Reicht der Platz auf dem Gerät nicht, meldet das [Problem.NO_SPACE].
+     */
     data class Limits(
-        val maxEntries: Int = 20_000,
+        val maxEntries: Int = 200_000,
         val maxJsonBytes: Long = 50L * 1024 * 1024,
         val maxPhotoBytes: Long = 25L * 1024 * 1024,
-        val maxTotalBytes: Long = 4L * 1024 * 1024 * 1024,
+        val maxTotalBytes: Long = 64L * 1024 * 1024 * 1024,
     )
 
     /** [NO_SPACE]: Beim Auspacken war auf dem Handy kein Platz mehr (#51) – die Datei selbst ist in Ordnung. */

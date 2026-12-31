@@ -32,6 +32,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +41,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
@@ -48,6 +50,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -89,8 +92,8 @@ import com.moltobene.app.data.PanScaling
 import com.moltobene.app.data.Tag
 import com.moltobene.app.data.CookingTextSize
 import com.moltobene.app.ui.components.TagLabels
-import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.components.IngredientLine
+import com.moltobene.app.ui.components.ingredientText
 import com.moltobene.app.ui.theme.Spacing
 import java.util.Locale
 import kotlin.math.abs
@@ -107,7 +110,8 @@ internal fun ServingsControl(shown: Int, approximate: Boolean, unit: String?, on
         IconButton(onClick = { onChange(shown - 1) }, enabled = shown > 1) {
             Icon(painterResource(R.drawable.ic_remove), contentDescription = stringResource(R.string.servings_fewer))
         }
-        val text = servingsControlText(shown, unit)
+        // „26 cm“ bleibt beim Umbrechen zusammen.
+        val text = servingsControlText(shown, unit).replace(" cm", "\u00A0cm")
         Text(
             text = if (approximate) stringResource(R.string.amount_about, text) else text,
             style = MaterialTheme.typography.bodyLarge,
@@ -207,17 +211,31 @@ internal fun IngredientRow(
     }
 }
 
-/** Ein Schritt; antippen markiert ihn als aktuellen Schritt – mit Symbol und Hintergrund, nicht nur über die Farbe. */
+/**
+ * Ein Schritt; antippen markiert ihn als aktuellen Schritt – mit Symbol und Hintergrund, nicht nur über die Farbe.
+ * [extras] steht darunter: die Zutaten des aktuellen Schritts und die Timer.
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun StepRow(number: Int, text: AnnotatedString, current: Boolean, barInset: Dp, onClick: () -> Unit) {
+internal fun StepRow(
+    number: Int,
+    text: AnnotatedString,
+    current: Boolean,
+    barInset: Dp,
+    onClick: () -> Unit,
+    extras: (@Composable () -> Unit)? = null,
+) {
     // „Weiter“ und „Zurück“ (#79) scrollen den aktuellen Schritt in den sichtbaren Bereich.
     val requester = remember { BringIntoViewRequester() }
     // Liegt die Leiste über dem Inhalt, bleibt Platz in Höhe der Leiste frei, damit der Schritt nicht darunter landet.
     var rowSize by remember { mutableStateOf(IntSize.Zero) }
     val insetPx = with(LocalDensity.current) { barInset.toPx() }
     LaunchedEffect(current) {
-        if (current) requester.bringIntoView(Rect(0f, -insetPx, rowSize.width.toFloat(), rowSize.height.toFloat()))
+        if (current) {
+            // Erst nach dem nächsten Bild steht fest, wie hoch der Schritt mit seinen Zutaten ist.
+            withFrameNanos { }
+            requester.bringIntoView(Rect(0f, -insetPx, rowSize.width.toFloat(), rowSize.height.toFloat()))
+        }
     }
     val currentLabel = stringResource(R.string.step_current)
     // Ein kräftiger Balken links zeigt den aktuellen Schritt auch ohne Farbe: zusätzlich zu Symbol, Hintergrund und Text.
@@ -229,31 +247,54 @@ internal fun StepRow(number: Int, text: AnnotatedString, current: Boolean, barIn
     } else {
         Modifier
     }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+    val color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(requester)
             .onSizeChanged { rowSize = it }
-            .heightIn(min = 48.dp)
             .clip(MaterialTheme.shapes.medium)
             .then(highlight)
-            .then(accent)
-            .clickable(onClickLabel = markLabel, onClick = onClick)
-            .padding(Spacing.s)
-            .semantics(mergeDescendants = true) { if (current) stateDescription = currentLabel },
+            .then(accent),
     ) {
-        val color = if (current) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface
-        if (current) {
-            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp)
+                .clickable(onClickLabel = markLabel, onClick = onClick)
+                .padding(Spacing.s)
+                .semantics(mergeDescendants = true) { if (current) stateDescription = currentLabel },
+        ) {
+            if (current) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            }
+            Text(
+                text = "$number.",
+                style = cookingTextStyle(current),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.widthIn(min = 24.dp),
+            )
+            Text(text, style = cookingTextStyle(current), color = color)
         }
-        Text(
-            text = "$number.",
-            style = cookingTextStyle(current),
-            color = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.widthIn(min = 24.dp),
-        )
-        Text(text, style = cookingTextStyle(current), color = color)
+        if (extras != null) {
+            CompositionLocalProvider(LocalContentColor provides color) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(Spacing.s),
+                    modifier = Modifier.fillMaxWidth().padding(start = Spacing.m, end = Spacing.s, bottom = Spacing.s),
+                ) { extras() }
+            }
+        }
+    }
+}
+
+/** Die Zutaten, die der aktuelle Schritt nennt, mit den angezeigten (umgerechneten) Mengen; so bleibt das Blättern erspart. */
+@Composable
+internal fun StepIngredientLines(lines: List<List<AmountScaling.Part>>, locale: LocaleList?) {
+    Surface(color = MaterialTheme.colorScheme.surface, shape = MaterialTheme.shapes.small, modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(horizontal = Spacing.m, vertical = Spacing.s)) {
+            lines.forEach { parts -> Text(ingredientText(parts, locale), style = cookingTextStyle()) }
+        }
     }
 }
 
@@ -281,22 +322,24 @@ internal fun SourceLink(url: String, snackbarHostState: SnackbarHostState) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val errorText = stringResource(R.string.source_link_error)
-    TextButton(
-        onClick = {
-            try {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-            } catch (e: ActivityNotFoundException) {
-                scope.launch { snackbarHostState.showSnackbar(errorText) }
-            }
+    // Kein TextButton: Dessen runde Ecken schneiden bei langen Links den ersten und letzten Buchstaben an.
+    Text(
+        text = buildAnnotatedString {
+            withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(url) }
         },
-    ) {
-        Text(
-            text = buildAnnotatedString {
-                withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(url) }
-            },
-            style = MaterialTheme.typography.bodyLarge,
-        )
-    }
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clickable(role = Role.Button) {
+                try {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                } catch (e: ActivityNotFoundException) {
+                    scope.launch { snackbarHostState.showSnackbar(errorText) }
+                }
+            }
+            .heightIn(min = 48.dp)
+            .padding(vertical = Spacing.s),
+    )
 }
 
 /** Zeiten aus einer Übernahme (#55), im Format des Handys, z. B. „Gesamtzeit: 1 Std., 30 Min.“. */
@@ -341,20 +384,17 @@ internal fun panLabel(pan: Pan, inch: Boolean): String {
     return stringResource(R.string.pan_with_inch, base, stringResource(R.string.pan_inch, size))
 }
 
-/** „Umrechnen …“ neben den Portionen in derselben Zeile; bei großer Schrift darunter. */
+/** „Umrechnen …“ neben den Portionen in derselben Zeile; passt beides nicht nebeneinander, steht es darunter. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun AdjustRow(onAdjust: () -> Unit, content: @Composable () -> Unit) {
-    val button = @Composable { TextButton(onClick = onAdjust) { Text(stringResource(R.string.adjust_action)) } }
-    if (isLargeText()) {
-        Column {
-            content()
-            button()
-        }
-    } else {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.weight(1f)) { content() }
-            button()
-        }
+    FlowRow(
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Box { content() }
+        TextButton(onClick = onAdjust) { Text(stringResource(R.string.adjust_action)) }
     }
 }
 

@@ -185,6 +185,24 @@ class AmountScalingTest {
     }
 
     @Test
+    fun gewichtJePackungBleibt() {
+        assertEquals("4 Dosen (à 400 g) Tomaten", scale("2 Dosen (à 400 g) Tomaten", 2.0, "de"))
+        assertEquals("4 Lachsfilets (je ca. 200 g)", scale("2 Lachsfilets (je ca. 200 g)", 2.0, "de"))
+        assertEquals("4 cans (14 oz each) tomatoes", scale("2 cans (14 oz each) tomatoes", 2.0, "en"))
+        // Ohne „je“ ist es die ganze Menge.
+        assertEquals("6 EL (90 g) Butter", scale("3 EL (45 g) Butter", 2.0, "de"))
+    }
+
+    @Test
+    fun gemischteZahlMitBindestrich() {
+        assertEquals("3 cups flour", scale("1-1/2 cups flour", 2.0, "en"))
+        assertEquals("3 cups flour", scale("1-½ cups flour", 2.0, "en"))
+        assertEquals(1.5, AmountScaling.leadingAmount("1-1/2 cups flour", "en")!!.value, 0.0)
+        // Ein echter Bereich bleibt einer.
+        assertEquals("4-6 Eier", scale("2-3 Eier", 2.0, "de"))
+    }
+
+    @Test
     fun zeileInMengeUndRestTeilen() {
         val (amount, name) = AmountScaling.splitAmount(
             listOf(AmountScaling.Part("≈ 335", scaled = true, approximate = true), AmountScaling.Part(" g Mehl", scaled = false)),

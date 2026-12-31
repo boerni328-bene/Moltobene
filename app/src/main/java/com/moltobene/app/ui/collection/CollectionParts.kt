@@ -27,7 +27,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -47,13 +50,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ScrollableTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -68,6 +70,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -80,15 +83,18 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.moltobene.app.R
 import com.moltobene.app.data.CollectionSort
 import com.moltobene.app.data.TagCount
 import com.moltobene.app.ui.components.DraftLabel
-import com.moltobene.app.ui.components.OptionButton
 import com.moltobene.app.ui.components.RecipePhoto
 import com.moltobene.app.ui.components.TagLabels
+import com.moltobene.app.ui.components.TextTabs
+import com.moltobene.app.ui.components.hyphenatedIfLarge
+import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.recipe.RecipeMenuItems
 import com.moltobene.app.ui.recipe.formatDuration
 import com.moltobene.app.ui.theme.Spacing
@@ -111,7 +117,10 @@ internal fun SearchRow(
         TextField(
             value = query,
             onValueChange = onQueryChange,
-            placeholder = { Text(stringResource(R.string.search_placeholder)) },
+            placeholder = {
+                // Bei großer Schrift passt „Rezepte suchen“ nicht in eine Zeile neben die Knöpfe.
+                Text(stringResource(if (isLargeText()) R.string.search_short else R.string.search_placeholder), maxLines = 1)
+            },
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
@@ -168,15 +177,12 @@ internal fun FilterRow(
         if (hasDrafts || filter == CollectionFilter.DRAFTS) add(CollectionFilter.DRAFTS to R.string.filter_drafts)
     }
     if (options.size > 1) {
-        ScrollableTabRow(
-            selectedTabIndex = options.indexOfFirst { it.first == filter }.coerceAtLeast(0),
-            edgePadding = Spacing.m,
-            containerColor = Color.Transparent,
-        ) {
-            for ((value, label) in options) {
-                Tab(selected = filter == value, onClick = { onFilterChange(value) }, text = { Text(stringResource(label)) })
-            }
-        }
+        TextTabs(
+            labels = options.map { (_, label) -> stringResource(label) },
+            selected = options.indexOfFirst { it.first == filter }.coerceAtLeast(0),
+            onSelect = { onFilterChange(options[it].first) },
+            modifier = Modifier.padding(horizontal = Spacing.m),
+        )
     }
     Row(
         modifier = Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = Spacing.m),
@@ -237,17 +243,79 @@ internal fun FilterRow(
 private fun tagLabel(resources: Resources, counts: List<TagCount>, name: String): String =
     counts.firstOrNull { it.tag.name == name }?.let { TagLabels.text(resources, it.tag) } ?: name
 
+/**
+ * Foto-Karten. [header] (Suche und Filter) blättert mit, wenn er angegeben ist; ohne Treffer steht der Hinweis an der
+ * Stelle der Karten, damit das Suchfeld seinen Platz behält.
+ */
 @Composable
-internal fun RecipeGrid(items: List<RecipeListItem>, onOpenRecipe: (String) -> Unit, actions: RecipeActions) {
+internal fun RecipeGrid(
+    items: List<RecipeListItem>,
+    state: LazyGridState,
+    header: (@Composable () -> Unit)?,
+    onOpenRecipe: (String) -> Unit,
+    actions: RecipeActions,
+    onResetSearch: () -> Unit,
+) {
+    // Bei großer Schrift eine Spalte: In zwei schmalen Karten bräche jeder Titel mitten im Wort um.
     LazyVerticalGrid(
-        columns = GridCells.Adaptive(minSize = 156.dp),
+        columns = GridCells.Adaptive(minSize = if (isLargeText()) 280.dp else 156.dp),
+        state = state,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = Spacing.m, end = Spacing.m, top = Spacing.s, bottom = 96.dp),
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.s),
     ) {
+        if (header != null) item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) { WithoutSidePadding { header() } }
+        if (items.isEmpty()) item(key = EMPTY_KEY, span = { GridItemSpan(maxLineSpan) }) { EmptySearch(onResetSearch) }
         items(items, key = { it.id }) { item -> RecipeCard(item = item, onClick = { onOpenRecipe(item.id) }, actions = actions) }
     }
+}
+
+/** Der Kopf bringt seinen Rand selbst mit; der Rand der Karten zählt für ihn nicht. */
+@Composable
+private fun WithoutSidePadding(content: @Composable () -> Unit) {
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val extra = Spacing.m.roundToPx() * 2
+            val placeable = measurable.measure(constraints.copy(minWidth = constraints.maxWidth + extra, maxWidth = constraints.maxWidth + extra))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(-extra / 2, 0) }
+        },
+    ) { content() }
+}
+
+private const val HEADER_KEY = "header"
+private const val EMPTY_KEY = "empty"
+
+/** Kein Treffer: was passiert ist und der Weg zurück zu allen Rezepten. */
+@Composable
+private fun EmptySearch(onReset: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(Spacing.m),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.xl),
+    ) {
+        Icon(
+            Icons.Filled.Search,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(48.dp),
+        )
+        Text(stringResource(R.string.search_no_results), style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+        FilledTonalButton(onClick = onReset) { Text(stringResource(R.string.search_reset), textAlign = TextAlign.Center) }
+    }
+}
+
+/** „40 Min. · 4 Portionen“ oder „1 Std. · 12 Stück“: Zeit und Menge in einer Zeile; leer, wenn beides fehlt. */
+@Composable
+internal fun recipeMeta(item: RecipeListItem): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return listOfNotNull(
+        item.totalMinutes?.takeIf { it > 0 }?.let { formatDuration(it, locale) },
+        item.servings?.takeIf { it > 0 }?.let { count ->
+            item.servingsUnit?.takeIf { it.isNotBlank() }?.let { stringResource(R.string.servings_with_unit, count, it) }
+                ?: pluralStringResource(R.plurals.servings_count, count, count)
+        },
+    ).joinToString(" · ")
 }
 
 @Composable
@@ -276,7 +344,25 @@ private fun RecipeCard(item: RecipeListItem, onClick: () -> Unit, actions: Recip
             modifier = Modifier.padding(horizontal = Spacing.s, vertical = Spacing.s),
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
         ) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall, minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            val large = isLargeText()
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.hyphenatedIfLarge(),
+                minLines = if (large) 1 else 2,
+                maxLines = if (large) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // Ohne Angaben bleibt die Zeile leer stehen, damit die Karten einer Reihe gleich hoch sind.
+            val meta = recipeMeta(item)
+            if (meta.isNotEmpty() || !large) {
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = if (large) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
     }
     RecipeActionMenu(item = item, expanded = menu, onDismiss = { menu = false }, actions = actions)
@@ -345,12 +431,23 @@ internal fun Thumbnail(item: RecipeListItem, title: String, modifier: Modifier) 
     }
 }
 
+/** Liste mit kleinem Foto; [header] und Hinweis ohne Treffer wie bei [RecipeGrid]. */
 @Composable
-internal fun RecipeList(items: List<RecipeListItem>, onOpenRecipe: (String) -> Unit, actions: RecipeActions) {
+internal fun RecipeList(
+    items: List<RecipeListItem>,
+    state: LazyListState,
+    header: (@Composable () -> Unit)?,
+    onOpenRecipe: (String) -> Unit,
+    actions: RecipeActions,
+    onResetSearch: () -> Unit,
+) {
     LazyColumn(
+        state = state,
         modifier = Modifier.fillMaxSize().readingWidth(),
         contentPadding = PaddingValues(top = Spacing.xs, bottom = 96.dp),
     ) {
+        if (header != null) item(key = HEADER_KEY) { header() }
+        if (items.isEmpty()) item(key = EMPTY_KEY) { EmptySearch(onResetSearch) }
         items(items, key = { it.id }) { item ->
             RecipeRow(item = item, onClick = { onOpenRecipe(item.id) }, actions = actions)
             HorizontalDivider(modifier = Modifier.padding(start = Spacing.m + 56.dp + Spacing.m))
@@ -379,13 +476,14 @@ internal fun RecipeRow(item: RecipeListItem, onClick: () -> Unit, actions: Recip
     ) {
         Thumbnail(item, title, Modifier.size(56.dp).clip(MaterialTheme.shapes.medium))
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium.hyphenatedIfLarge(),
+                maxLines = if (isLargeText()) Int.MAX_VALUE else 2,
+                overflow = TextOverflow.Ellipsis,
+            )
             // Zeit und Portionen in einer Zeile (Entwurf „Dichte Liste“, 22.10.2026); fehlt beides, bleibt die Zeile weg.
-            val locale = LocalConfiguration.current.locales[0]
-            val meta = listOfNotNull(
-                item.totalMinutes?.takeIf { it > 0 }?.let { formatDuration(it, locale) },
-                item.servings?.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.servings_count, it, it) },
-            ).joinToString(" · ")
+            val meta = recipeMeta(item)
             if (meta.isNotEmpty()) {
                 Text(text = meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -491,7 +589,7 @@ private fun AddOption(@DrawableRes icon: Int, @StringRes title: Int, @StringRes 
     }
 }
 
-/** Knopf mit Menü „Sortieren“: Titel A–Z oder zuletzt hinzugefügt; die gewählte Reihenfolge trägt ein Häkchen (#57). */
+/** Knopf mit Menü „Sortieren“: Titel A–Z, zuletzt hinzugefügt oder schnellste zuerst; die gewählte trägt ein Häkchen (#57). */
 @Composable
 private fun SortMenu(sort: CollectionSort, onSortChange: (CollectionSort) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
@@ -505,7 +603,13 @@ private fun SortMenu(sort: CollectionSort, onSortChange: (CollectionSort) -> Uni
                 DropdownMenuItem(
                     text = {
                         Text(
-                            stringResource(if (option == CollectionSort.TITLE) R.string.sort_title else R.string.sort_recent),
+                            stringResource(
+                                when (option) {
+                                    CollectionSort.TITLE -> R.string.sort_title
+                                    CollectionSort.RECENT -> R.string.sort_recent
+                                    CollectionSort.FASTEST -> R.string.sort_fastest
+                                },
+                            ),
                             fontWeight = if (selected) FontWeight.Bold else null,
                         )
                     },

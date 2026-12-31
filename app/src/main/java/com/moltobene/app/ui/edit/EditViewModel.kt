@@ -53,6 +53,7 @@ import com.moltobene.app.ui.navigation.EditRoute
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -149,7 +150,7 @@ class EditViewModel(
     /** In „Bereich auswählen“ gewählte Sprache des Textes; null = automatisch erkennen. */
     private val languageChoiceField = SavedField<String?>(handle, "languageChoice", null)
 
-    /** Zeiten aus einer Übernahme (#55) in Minuten, 0 = keine Angabe. Im Formular noch nicht bearbeitbar. */
+    /** Zeiten in Minuten, eingetippt oder aus einer Übernahme (#55), 0 = keine Angabe. */
     private val prepMinutesField = SavedField(handle, "prepMinutes", 0)
     private val totalMinutesField = SavedField(handle, "totalMinutes", 0)
     private val startPromptShownField = SavedField(handle, "startPromptShown", false)
@@ -215,6 +216,22 @@ class EditViewModel(
     var servingsUnit: String
         get() = servingsUnitField.value
         set(value) = change(servingsUnitField, value)
+    /** Zeiten als Eingabe in Minuten; leer heißt: keine Angabe. */
+    var prepMinutes: String
+        get() = minutesText(prepMinutesField.value)
+        set(value) = changeMinutes(prepMinutesField, value)
+    var totalMinutes: String
+        get() = minutesText(totalMinutesField.value)
+        set(value) = changeMinutes(totalMinutesField, value)
+
+    private fun minutesText(minutes: Int): String = if (minutes > 0) minutes.toString() else ""
+
+    private fun changeMinutes(field: SavedField<Int>, value: String) {
+        if (value.length > MAX_MINUTES_LENGTH || value.any { !it.isDigit() }) return
+        field.value = value.toIntOrNull() ?: 0
+        dirtyField.value = true
+    }
+
     var ingredients: String
         get() = ingredientsField.value
         set(value) = change(ingredientsField, value)
@@ -1102,6 +1119,18 @@ class EditViewModel(
             importLink(sharedLink.url, fallbackTitle = sharedLink.title ?: subject)
             return
         }
+        val sharedLinks = TextLinks.sharedLinks(text)
+        if (sharedLinks != null) {
+            // Der zweite Link führt meist nur zur teilenden App; er bleibt im übernommenen Text erhalten.
+            mergeIntoForm(text, ParsedRecipe(null, null, null, emptyList(), emptyList()), language = null)
+            importLink(sharedLinks.url, fallbackTitle = sharedLinks.title ?: subject)
+            return
+        }
+        applyText(text, subject)
+    }
+
+    /** Teilt [text] in die Felder des Formulars auf, ohne Internet. */
+    private fun applyText(text: String, subject: String?) {
         // „Quelle: …“ am Ende (so teilt Moltobene selbst) wird zur Quelle, nicht zum letzten Schritt (#54).
         val split = SourceLine.split(text)
         val language = TextLanguage.detect(split.text)
@@ -1131,7 +1160,7 @@ class EditViewModel(
     fun importLink(raw: String, fallbackTitle: String? = null, fromVideo: Boolean = false, replacing: String? = null) {
         if (isImporting || isRecognizing) return
         dismissProblem()
-        val url = WebAddress.normalize(TextLinks.first(raw) ?: raw.trim())
+        val url = TextLinks.first(raw)?.let { WebAddress.normalize(it) } ?: WebAddress.fromInput(raw)
         if (url == null) {
             message = R.string.link_invalid
             return
@@ -1190,8 +1219,8 @@ class EditViewModel(
     }
 
     /**
-     * „Aus Datei übernehmen“ (#54): eine Rezeptdatei (schema.org/Recipe, z. B. von Moltobene geteilt) oder eine
-     * gespeicherte Rezeptseite. Ohne Internet: Nur ein in der Datei eingebettetes Foto wird übernommen, Links auf
+     * „Aus Datei übernehmen“ (#54): eine Rezeptdatei (schema.org/Recipe, z. B. von Moltobene geteilt), eine gespeicherte
+     * Rezeptseite oder eine einfache Textdatei, die wie „Aus Text übernehmen“ aufgeteilt wird. Ohne Internet: Nur ein in der Datei eingebettetes Foto wird übernommen, Links auf
      * Fotos im Internet werden nicht abgerufen. Die Datei wird sofort gelesen, weil die Leseerlaubnis nur kurz gilt.
      */
     fun importFile(uri: Uri) {
@@ -1200,7 +1229,13 @@ class EditViewModel(
         importing = R.string.file_loading
         importJob = viewModelScope.launch {
             try {
-                when (val result = webImporter.readFile(recipeFiles.read(uri))) {
+                val bytes = recipeFiles.read(uri)
+                val plainText = withContext(Dispatchers.Default) { IncomingRecipeFile.plainText(bytes) }
+                if (plainText != null) {
+                    applyText(plainText, subject = null)
+                    return@launch
+                }
+                when (val result = webImporter.readFile(bytes)) {
                     is WebImporter.Result.Found -> {
                         val recipe = result.recipe
                         if (source.isBlank()) {
@@ -1260,7 +1295,7 @@ class EditViewModel(
         videoAfterField.value = snapshot()
         // Hat die Beschreibung kein Rezept, aber Links dazu, bringt die Seite meist ein besseres Foto mit.
         if (!hasPhoto && (recipe != null || result.recipeLinks.isEmpty())) {
-            result.video.imageUrl?.let { loadPhoto(it, fromFile = false) }
+            loadPhoto(listOfNotNull(result.video.imageUrl), fromFile = false)
         }
     }
 
@@ -1315,7 +1350,7 @@ class EditViewModel(
         // Schlagwörter (#57): Aus einer Datei kommen sie dazu (die Datei hat der Nutzer gewählt), von einer Seite nur als Vorschlag.
         val words = (recipe.categories + recipe.keywords).distinctBy { it.lowercase() }
         if (fromFile) words.forEach { addTag(resolveTag(it)) } else if (words.isNotEmpty()) suggestedTagsField.value = words.joinToString("\n")
-        if (!hasPhoto) recipe.imageUrls.firstOrNull { isUsablePhoto(it, fromFile) }?.let { loadPhoto(it, fromFile) }
+        if (!hasPhoto) loadPhoto(recipe.imageUrls, fromFile)
     }
 
     /**
@@ -1333,15 +1368,15 @@ class EditViewModel(
             result.text,
             parsed.copy(
                 title = result.title ?: parsed.title,
-                servings = if (servingsFromDetails) details?.servings else parsed.servings,
-                servingsUnit = if (servingsFromDetails) details?.servingsUnit else parsed.servingsUnit,
+                servings = if (servingsFromDetails) details.servings else parsed.servings,
+                servingsUnit = if (servingsFromDetails) details.servingsUnit else parsed.servingsUnit,
             ),
             language,
         )
         if (prepMinutesField.value == 0) prepMinutesField.value = details?.prepMinutes ?: 0
         if (totalMinutesField.value == 0) totalMinutesField.value = details?.totalMinutes ?: 0
         checkHintField.value = CHECK_LINK_TEXT
-        if (!hasPhoto) result.imageUrl?.takeIf { isUsablePhoto(it, fromFile) }?.let { loadPhoto(it, fromFile) }
+        if (!hasPhoto) loadPhoto(listOfNotNull(result.imageUrl), fromFile)
         return true
     }
 
@@ -1356,25 +1391,35 @@ class EditViewModel(
         else -> link.startsWith("https://", ignoreCase = true) || link.startsWith("http://", ignoreCase = true)
     }
 
-    /** Das Foto der Seite bzw. Datei wird Rezeptfoto – nur ein Zusatz: Klappt es nicht, bleibt das Rezept ohne Foto. */
-    private fun loadPhoto(link: String, fromFile: Boolean) {
+    /**
+     * Das Foto der Seite bzw. Datei wird Rezeptfoto – nur ein Zusatz: Lässt sich eines nicht laden, folgt das nächste
+     * aus [links] (höchstens [MAX_PHOTO_TRIES]); klappt keines, bleibt das Rezept ohne Foto.
+     */
+    private fun loadPhoto(links: List<String>, fromFile: Boolean) {
+        val usable = links.filter { isUsablePhoto(it, fromFile) }.take(MAX_PHOTO_TRIES)
+        if (usable.isEmpty()) return
         viewModelScope.launch {
             isProcessingPhoto = true
             try {
-                val file = if (fromFile) webImporter.embeddedPhoto(link) else webImporter.downloadPhoto(link)
-                try {
-                    if (!hasPhoto) replacePhoto(photoStore.importFromUri(Uri.fromFile(file)))
-                } finally {
-                    withContext(Dispatchers.IO) { file.delete() }
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Ohne Foto weiter; das Rezept selbst ist schon übernommen.
+                for (link in usable) if (hasPhoto || takePhoto(link, fromFile)) break
             } finally {
                 isProcessingPhoto = false
             }
         }
+    }
+
+    private suspend fun takePhoto(link: String, fromFile: Boolean): Boolean = try {
+        val file = if (fromFile) webImporter.embeddedPhoto(link) else webImporter.downloadPhoto(link)
+        try {
+            if (!hasPhoto) replacePhoto(photoStore.importFromUri(Uri.fromFile(file)))
+        } finally {
+            withContext(NonCancellable + Dispatchers.IO) { file.delete() }
+        }
+        true
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        false
     }
 
     /** Meldung je Ursache, jeweils mit dem nächsten Schritt. */
@@ -1462,8 +1507,14 @@ class EditViewModel(
         const val CHECK_FILE = "file"
         const val CHECK_VIDEO = "video"
         const val CHECK_AUDIO = "audio"
+        /** Bis 9999 Minuten, knapp eine Woche. */
+        private const val MAX_MINUTES_LENGTH = 4
+
         /** Trennt die Felder in [snapshot]; kommt in eingegebenem Text nicht vor. */
         const val SNAPSHOT_SEPARATOR = "\u0000"
+
+        /** So viele Fotos einer Seite werden der Reihe nach versucht. */
+        const val MAX_PHOTO_TRIES = 3
         /** Kantenlänge der Vorschaubilder in der Seitenübersicht. */
         const val THUMBNAIL_EDGE = 480
     }
@@ -1639,8 +1690,8 @@ class EditViewModel(
             originalText = recognizedText.trim().ifEmpty { null },
             // Gewählt oder übernommen, sonst am Text erkannt – nicht einfach die Sprache des Handys (#62).
             language = languageField.value ?: TextLanguage.detect(listOf(title, ingredients, steps).joinToString("\n")),
-            prepMinutes = prepMinutesField.value.takeIf { it > 0 } ?: start.prepMinutes,
-            totalMinutes = totalMinutesField.value.takeIf { it > 0 } ?: start.totalMinutes,
+            prepMinutes = if (base != null && !loadedField.value) base.prepMinutes else prepMinutesField.value.takeIf { it > 0 },
+            totalMinutes = if (base != null && !loadedField.value) base.totalMinutes else totalMinutesField.value.takeIf { it > 0 },
             updatedAt = now,
         )
     }

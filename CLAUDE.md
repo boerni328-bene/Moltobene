@@ -93,6 +93,10 @@ Immer dieses Wort verwenden, nie die Alternativen in Klammern.
 | Startsymbol (Haus links oben im Kochbuch) | home icon | Pfeil zurück |
 | Stimme (der Sprachausgabe) | voice | Sprecher |
 | Kochleiste (Zurück, Vorlesen, Weiter, Zutaten) | cooking bar | Steuerleiste |
+| Timer (Zeit eines Schritts beim Kochen, 0.79.0; nicht für den Zeitplan eines Teigs) | timer | Wecker, Kurzzeitmesser |
+| Zutaten teilen (als Liste an eine andere App) | share ingredients | Einkaufsliste |
+| Vorbereitung, Gesamtzeit (Zeiten des Rezepts) | prep time, total time | Arbeitszeit, Dauer |
+| Schnellste zuerst (Reihenfolge im Kochbuch) | Quickest first | Kürzeste zuerst |
 | Hörprobe (Stimme anhören, #85) | sample | Probe, Test |
 | Kopfhörertasten (Medientasten beim Vorlesen, #79) | headset buttons | Medientasten (nur intern), Bluetooth-Tasten |
 | Tempo, Tonhöhe (Vorlesen, #85) | speed, pitch | Geschwindigkeit, Tonlage |

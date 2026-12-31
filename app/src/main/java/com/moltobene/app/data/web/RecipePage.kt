@@ -52,14 +52,34 @@ object RecipePage {
 
         val embedded = jsonLd(document)
         val recipe = (embedded?.takeIf { it.hasContent } ?: microdata(document) ?: embedded)?.let { found ->
-            found.copy(
+            completed(found, document, found.language ?: language).copy(
                 title = found.title ?: title,
-                imageUrls = found.imageUrls.ifEmpty { listOfNotNull(imageUrl) },
+                // Das Vorschaufoto der Seite als Ersatz, falls sich das Foto des Rezepts nicht laden lässt.
+                imageUrls = (found.imageUrls + listOfNotNull(imageUrl)).distinct(),
                 language = found.language ?: language,
             )
         }
         val text = if (recipe?.hasContent == true) "" else mainText(document)
         return Content(recipe, recipe?.title ?: title, text, language, imageUrl)
+    }
+
+    /**
+     * Manche Seiten nennen in den Rezeptdaten nur die Zutaten oder nur die Zubereitung. Der fehlende Teil kommt aus der
+     * Auszeichnung im HTML, sonst aus dem sichtbaren Text – dort nur unter seiner Überschrift, nie geraten.
+     */
+    private fun completed(recipe: WebRecipe, document: Document, language: String?): WebRecipe {
+        if (!recipe.hasContent || (recipe.ingredients.isNotEmpty() && recipe.steps.isNotEmpty())) return recipe
+        val marked = microdata(document)
+        var ingredients = recipe.ingredients.ifEmpty { marked?.ingredients.orEmpty() }
+        var steps = recipe.steps.ifEmpty { marked?.steps.orEmpty() }
+        if (ingredients.isEmpty() || steps.isEmpty()) {
+            val text = mainText(document)
+            val lines = text.lines()
+            val parsed = RecipeTextParser.parse(text, language, typed = true)
+            if (ingredients.isEmpty() && lines.any { RecipeTextParser.isIngredientHeading(it) }) ingredients = parsed.ingredients.take(MAX_LINES)
+            if (steps.isEmpty() && lines.any { RecipeTextParser.isStepsHeading(it) }) steps = parsed.steps.take(MAX_LINES)
+        }
+        return recipe.copy(ingredients = ingredients, steps = steps)
     }
 
     /**
@@ -154,14 +174,18 @@ object RecipePage {
      * Sichtbarer Text des Hauptteils: ohne Menüs, Kopf- und Fußzeilen, Formulare und Skripte. Gewählt wird der
      * engste Bereich, in dem das Rezept mit seiner Überschrift „Zutaten“ steht – „article“, sonst „main“, sonst die
      * ganze Seite. Manche Baukästen für Internetseiten (z. B. Webflow) setzen „article“ nur um einzelne Textblöcke
-     * wie die Zutatenliste; deren Überschrift und die Zubereitung stehen dann außerhalb.
+     * wie die Zutatenliste; deren Überschrift und die Zubereitung stehen dann außerhalb. Steht so keine Zutatenliste da,
+     * zählen auch Randspalten und Formulare: Manche Seiten setzen die Zutaten (mit Portionen-Feld) genau dorthin.
      */
     private fun mainText(document: Document): String {
+        val text = textWithout(document, "$NEVER_TEXT, $RARELY_TEXT")
+        if (looksLikeRecipe(text)) return text
+        return textWithout(document, NEVER_TEXT).takeIf { looksLikeRecipe(it) } ?: text
+    }
+
+    private fun textWithout(document: Document, removed: String): String {
         val copy = document.clone()
-        copy.select(
-            "script, style, noscript, template, svg, iframe, nav, header, footer, aside, form, button, select, " +
-                "[hidden], [aria-hidden=true], [role=navigation], [role=banner], [role=contentinfo]",
-        ).remove()
+        copy.select(removed).remove()
         val areas = (copy.select("article").take(MAX_ARTICLES) + listOfNotNull(copy.selectFirst("main, [role=main]"), copy.body()))
             .distinct()
         val texts = areas.asSequence().map { HtmlText.blockText(it).take(MAX_TEXT) }
@@ -187,6 +211,9 @@ object RecipePage {
             .firstOrNull { it.attr("property").equals(property, ignoreCase = true) || it.attr("name").equals(property, ignoreCase = true) }
             ?.attr("content")?.trim()?.ifEmpty { null }
 
+    private const val NEVER_TEXT = "script, style, noscript, template, svg, iframe, nav, header, footer, button, select, " +
+        "[hidden], [aria-hidden=true], [role=navigation], [role=banner], [role=contentinfo]"
+    private const val RARELY_TEXT = "aside, form"
     private const val MAX_SCRIPTS = 30
     private const val MAX_ARTICLES = 10
     private const val MAX_LINES = 200

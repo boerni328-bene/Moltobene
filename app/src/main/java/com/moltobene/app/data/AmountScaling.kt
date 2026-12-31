@@ -76,6 +76,8 @@ object AmountScaling {
         BRACKETS.findAll(line).forEach { bracket ->
             AMOUNT_IN_BRACKETS.findAll(bracket.value).forEach { amount ->
                 val number = amount.groups[1] ?: return@forEach
+                // „2 Dosen (à 400 g)“: Das Gewicht gilt je Dose und bleibt; mehr Dosen sind schon mehr.
+                if (isPerPiece(bracket.value, amount.range)) return@forEach
                 val kind = RecipeUnits.kindOf(amount.groupValues[2]) ?: Kind.OTHER
                 val start = bracket.range.first + number.range.first
                 val range = start until start + number.value.length
@@ -145,6 +147,10 @@ object AmountScaling {
         if (tail.isNotEmpty()) tail[0] = tail.first().let { it.copy(text = it.text.trimStart()) }
         return head to tail.filter { it.text.isNotEmpty() }
     }
+
+    /** „(à 400 g)“, „(je 200 g)“, “(14 oz each)”: eine Angabe je Stück. */
+    private fun isPerPiece(bracket: String, amount: IntRange): Boolean =
+        PER_PIECE_BEFORE.containsMatchIn(bracket.substring(0, amount.first)) || PER_PIECE_AFTER.containsMatchIn(bracket.substring(amount.last + 1))
 
     /** Die umgerechnete Zeile als Text. */
     fun scaleText(line: String, factor: Double, language: String?, exactLeading: Boolean = false): String =
@@ -276,10 +282,11 @@ object AmountScaling {
     private const val GLYPH_CLASS = "½¼¾⅓⅔⅛⅜⅝⅞"
     private const val SPACE = "[ \\u00A0]"
     private const val NUMBER =
-        "(?:\\d+$SPACE+\\d+/\\d+|\\d*$SPACE?[$GLYPH_CLASS]|\\d+/\\d+|\\d+(?:[.,]\\d+)?)"
+        "(?:\\d+(?:$SPACE+|-)\\d+/\\d+|\\d+-[$GLYPH_CLASS]|\\d*$SPACE?[$GLYPH_CLASS]|\\d+/\\d+|\\d+(?:[.,]\\d+)?)"
 
-    private val MIXED = Regex("^(\\d+) +(\\d+)/(\\d+)$")
-    private val WITH_GLYPH = Regex("^(\\d*) ?([$GLYPH_CLASS])$")
+    /** „1 1/2“ und die amerikanische Schreibweise “1-1/2”. */
+    private val MIXED = Regex("^(\\d+)(?: +|-)(\\d+)/(\\d+)$")
+    private val WITH_GLYPH = Regex("^(\\d*)[ -]?([$GLYPH_CLASS])$")
     private val SIMPLE_FRACTION = Regex("^(\\d+)/(\\d+)$")
     private val DECIMAL = Regex("^(\\d+)(?:([.,])(\\d+))?$")
 
@@ -299,6 +306,12 @@ object AmountScaling {
         "(?:ca\\.|circa|etwa|ungefähr|about|approx\\.?|approximately|around|environ|aproximadamente|~)\\s*$",
         RegexOption.IGNORE_CASE,
     )
+
+    private val PER_PIECE_BEFORE = Regex(
+        "(?:^|[\\s(])(?:je|jeweils|à|a|pro|each)\\s*(?:ca\\.|circa|etwa|about)?\\s*$",
+        RegexOption.IGNORE_CASE,
+    )
+    private val PER_PIECE_AFTER = Regex("^\\s*(?:each|je\\b|jeweils|ciascun|l'un|chacun|cada un)", RegexOption.IGNORE_CASE)
 
     /** Einheiten in Klammern, längere zuerst („Stk.“ vor „Stk“, „Dosen“ vor „Do.“). */
     private val BRACKET_UNITS = (

@@ -7,6 +7,7 @@ import com.moltobene.app.data.RecipeRepository
 import com.moltobene.app.data.dough.DoughRunPlanner
 import com.moltobene.app.data.photos.PhotoStore
 import com.moltobene.app.ui.collection.RecipeListItem
+import com.moltobene.app.ui.collection.toListItem
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,7 +48,7 @@ class HomeViewModel(
         preferences.recentRecipes.filterNotNull(),
         repository.observeCount().catch { emit(0) },
     ) { ids, _ -> ids }
-        .mapLatest { ids -> runCatching { repository.getSummaries(ids).map(::toItem) }.getOrDefault(emptyList()) }
+        .mapLatest { ids -> runCatching { repository.getSummaries(ids).map { it.toListItem(photoStore) } }.getOrDefault(emptyList()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** Laufende Teige (#71) für die Startseite: das Rezept, die aktuelle Phase und wann es frühestens und spätestens weitergeht. */
@@ -89,19 +90,13 @@ class HomeViewModel(
     }
 
     private suspend fun pick(exclude: String?): RecipeListItem? =
-        runCatching { repository.suggestRecipe(exclude)?.let(::toItem) }.getOrNull()
-
-    private fun toItem(summary: com.moltobene.app.data.RecipeSummary) = RecipeListItem(
-        id = summary.id,
-        title = summary.title,
-        isDraft = summary.isDraft,
-        favorite = summary.favorite,
-        thumbnail = summary.photoId?.let { photoStore.thumbFile(it) },
-    )
+        runCatching { repository.suggestRecipe(exclude)?.toListItem(photoStore) }.getOrNull()
 }
 
-/** Ein laufender Teig auf der Startseite; [phase] ist null, wenn alle Phasen abgeschlossen sind. */
-/** Ein laufender oder geplanter Teig auf der Startseite; bei [planned] ist [earliest] der geplante Start und [bakeAt] der Backtermin. */
+/**
+ * Ein laufender oder geplanter Teig auf der Startseite; [phase] ist null, wenn alle Phasen abgeschlossen sind. Bei
+ * [planned] ist [earliest] der geplante Start und [bakeAt] der Backtermin.
+ */
 data class RunningDough(
     val recipeId: String,
     val title: String,

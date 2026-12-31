@@ -29,7 +29,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -37,6 +36,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.moltobene.app.R
 import com.moltobene.app.data.DoughRun
@@ -46,6 +46,8 @@ import com.moltobene.app.data.dough.DoughRunPlanner
 import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.dough.AndroidDurationText
 import com.moltobene.app.ui.theme.Spacing
+import java.time.LocalTime
+import java.time.ZoneId
 
 /** Aktionen der Karte „Zeitplan“ (#71); [bakeAt] ist der gewählte Backtermin (0.77.0), null heißt: so früh wie möglich. */
 class ScheduleActions(
@@ -248,9 +250,9 @@ private fun RunView(
         val index = correcting
         DoneTimeDialog(
             initial = run.doneAt[index],
-            onPicked = {
+            onPicked = { hour, minute ->
                 correcting = -1
-                actions.onDoneAt(run, index, it)
+                actions.onDoneAt(run, index, DoughRunPlanner.doneTime(run, index, LocalTime.of(hour, minute), System.currentTimeMillis(), ZoneId.systemDefault()))
             },
             onDismiss = { correcting = -1 },
         )

@@ -144,6 +144,7 @@ data class RecipeSummaryRow(
     val photoId: String?,
     val totalMinutes: Int?,
     val servings: Int?,
+    val servingsUnit: String?,
 )
 
 data class RecipeWithDetails(

@@ -2,6 +2,7 @@ package com.moltobene.app
 
 import android.app.Application
 import android.content.Context
+import android.os.SystemClock
 import android.system.ErrnoException
 import android.system.Os
 import androidx.annotation.VisibleForTesting
@@ -10,6 +11,9 @@ import com.moltobene.app.data.LegacyCleanup
 import com.moltobene.app.data.RecipeRepository
 import com.moltobene.app.data.StorageUsage
 import com.moltobene.app.data.backup.BackupManager
+import com.moltobene.app.data.cooking.CookingTimers
+import com.moltobene.app.data.cooking.TimerAlarm
+import com.moltobene.app.data.cooking.ToneAlarm
 import com.moltobene.app.data.db.MoltobeneDatabase
 import com.moltobene.app.data.ocr.PendingRecognition
 import com.moltobene.app.data.ocr.TextRecognizer
@@ -41,8 +45,10 @@ import com.moltobene.app.ui.edit.SharedInput
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 
 class MoltobeneApplication : Application() {
     val container: AppContainer by lazy { AppContainer(this) }
@@ -107,6 +113,29 @@ class AppContainer(context: Context) {
         appScope.launch { preferences.loadAppearance() }
     }
 
+    /** Timer beim Kochen; laufen weiter, wenn die Rezeptansicht verlassen wird, solange die App geöffnet ist. */
+    val cookingTimers: CookingTimers by lazy { CookingTimers(appScope, SystemClock::elapsedRealtime) { timerAlarm } }
+
+    /** Ton für abgelaufene Timer; der Rundgang setzt hier eine stumme Fassung ein. */
+    @VisibleForTesting
+    var timerAlarm: TimerAlarm = ToneAlarm(appScope)
+
+    private val cleanedUp = AtomicBoolean(false)
+
+    /**
+     * Entfernt Fotos, Reste der Texterkennung und Übersetzungen, die zu keinem Rezept mehr gehören: einmal je Start der
+     * App und erst nach [CLEAN_UP_DELAY_MILLIS], damit das Öffnen des Kochbuchs nicht darauf wartet.
+     */
+    fun cleanUpLater() {
+        if (!cleanedUp.compareAndSet(false, true)) return
+        appScope.launch {
+            delay(CLEAN_UP_DELAY_MILLIS)
+            runCatching { repository.cleanUpUnusedPhotos() }
+            runCatching { pendingRecognition.deleteLeftovers() }
+            runCatching { translations.deleteUnused(repository.updatedAtById().keys) }
+        }
+    }
+
     /**
      * Einzige Stelle für Internetzugriffe (#55). Der Rundgang auf dem Emulator setzt hier einen Lader mit
      * nachgestellten Seiten ein, damit er nicht vom echten Internet abhängt.
@@ -169,5 +198,6 @@ class AppContainer(context: Context) {
 
     private companion object {
         const val TRANSLATIONS_DIR = "uebersetzungen"
+        const val CLEAN_UP_DELAY_MILLIS = 5_000L
     }
 }

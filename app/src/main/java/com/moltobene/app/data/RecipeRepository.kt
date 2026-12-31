@@ -7,6 +7,7 @@ import com.moltobene.app.data.db.RecipeDao
 import com.moltobene.app.data.db.RecipeEntity
 import com.moltobene.app.data.db.RecipePhotoEntity
 import com.moltobene.app.data.db.RecipeRows
+import com.moltobene.app.data.db.RecipeSearch
 import com.moltobene.app.data.db.RecipeSearchEntity
 import com.moltobene.app.data.db.RecipeSummaryRow
 import com.moltobene.app.data.db.RecipeTagEntity
@@ -24,12 +25,13 @@ class RecipeRepository(
     private val photoStore: PhotoStore,
 ) {
 
-    fun observeSummaries(query: String): Flow<List<RecipeSummary>> {
+    /** @param tagLabels Namen der mitgelieferten Schlagwörter (Kennung → angezeigter Text), damit die Suche sie findet */
+    fun observeSummaries(query: String, tagLabels: Map<String, String> = emptyMap()): Flow<List<RecipeSummary>> {
         val source = if (query.isBlank()) {
             dao.observeSummaries()
         } else {
-            val match = SearchQuery.toFtsMatch(query) ?: return flowOf(emptyList())
-            dao.observeSearch(match)
+            val words = SearchQuery.words(query).ifEmpty { return flowOf(emptyList()) }
+            dao.observeSearch(RecipeSearch.query(words, tagLabels))
         }
         return source.map { rows -> rows.map { it.toSummary() } }
     }
@@ -105,7 +107,17 @@ class RecipeRepository(
     }
 }
 
-private fun RecipeSummaryRow.toSummary() = RecipeSummary(id = id, title = title, isDraft = isDraft, favorite = favorite, photoId = photoId, createdAt = createdAt, totalMinutes = totalMinutes, servings = servings)
+private fun RecipeSummaryRow.toSummary() = RecipeSummary(
+    id = id,
+    title = title,
+    isDraft = isDraft,
+    favorite = favorite,
+    photoId = photoId,
+    createdAt = createdAt,
+    totalMinutes = totalMinutes,
+    servings = servings,
+    servingsUnit = servingsUnit,
+)
 
 private fun RecipeWithDetails.toRecipe() = Recipe(
     id = recipe.id,

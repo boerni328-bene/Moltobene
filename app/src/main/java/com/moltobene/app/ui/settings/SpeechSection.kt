@@ -318,6 +318,7 @@ private sealed interface VoicesLoaded {
 
 @Composable
 private fun VoiceRow(selected: Boolean, title: String, detail: String?, onSelect: () -> Unit, onSample: () -> Unit) {
+    val large = isLargeText()
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
@@ -328,8 +329,10 @@ private fun VoiceRow(selected: Boolean, title: String, detail: String?, onSelect
             if (detail != null) {
                 Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            // Bei großer Schrift darunter: Daneben bräche der Name der Stimme mitten im Wort um.
+            if (large) TextButton(onClick = onSample) { Text(stringResource(R.string.speech_sample)) }
         }
-        TextButton(onClick = onSample) { Text(stringResource(R.string.speech_sample)) }
+        if (!large) TextButton(onClick = onSample) { Text(stringResource(R.string.speech_sample)) }
     }
 }
 

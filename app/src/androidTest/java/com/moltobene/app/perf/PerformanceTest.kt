@@ -10,6 +10,7 @@ import com.moltobene.app.data.Recipe
 import com.moltobene.app.data.RecipeIds
 import com.moltobene.app.data.RecipeSource
 import com.moltobene.app.data.SourceType
+import com.moltobene.app.data.StartScreen
 import com.moltobene.app.tour.SampleRecipes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -34,6 +35,8 @@ class PerformanceTest {
         repository.getAll().forEach { repository.delete(it.id) }
         // Neu in Version gilt als gesehen, damit es beim Messen nicht über der Sammlung liegt.
         container.preferences.setLastSeenVersionCode(com.moltobene.app.BuildConfig.VERSION_CODE)
+        // Das Prüf-Skript misst Kaltstart und Blättern im Kochbuch, nicht auf der Startseite.
+        container.preferences.setStartScreen(StartScreen.COLLECTION)
 
         // Ein Foto wird verarbeitet und dann für jedes Rezept kopiert: So ist jedes Rezept mit eigenem Foto und
         // Vorschaubild ausgestattet, ohne dass das Anlegen Minuten dauert.

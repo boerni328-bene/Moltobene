@@ -45,6 +45,12 @@ object WebAddress {
         }
     }
 
+    /** Ein eingetippter Link: auch ohne „https://“ davor, z. B. „www.example.org/rezept“ oder „example.org“. */
+    fun fromInput(input: String): String? {
+        val text = input.trim()
+        return normalize(if (WITHOUT_SCHEME.matches(text)) "https://$text" else text)
+    }
+
     /** Rechnername in ASCII-Schreibweise (Umlaut-Domains als „xn--…“), klein geschrieben; null, wenn ungültig. */
     private fun asciiHost(host: String?): String? {
         val trimmed = host?.trim()?.trimEnd('.')?.takeIf { it.isNotEmpty() } ?: return null
@@ -106,6 +112,7 @@ object WebAddress {
 
     private const val ALLOWED = "-._~:/?#[]@!$&'()*+,;=%"
     private val HOST = Regex("[a-z0-9]([a-z0-9-]*[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*")
+    private val WITHOUT_SCHEME = Regex("[\\p{L}\\p{N}-]+(\\.[\\p{L}\\p{N}-]+)*\\.\\p{L}{2,}([/?#]\\S*)?")
     private val IPV4 = Regex("\\d{1,3}(\\.\\d{1,3}){3}")
     private val LOCAL_ENDINGS = listOf("localhost", "local", "internal", "lan", "home", "intranet", "corp", "home.arpa")
     private val TRACKING = setOf("fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "igshid", "_ga", "_gl", "yclid")

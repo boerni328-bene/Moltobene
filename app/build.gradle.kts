@@ -11,14 +11,16 @@ val releasePackagingTask = Regex("(package|sign).*Release.*")
 
 android {
     namespace = "com.moltobene.app"
-    compileSdk = 37
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
 
     defaultConfig {
         applicationId = "com.moltobene.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 136
-        versionName = "0.78.1"
+        versionCode = 137
+        versionName = "0.79.0"
 
         // Rundgang durch die App auf dem Emulator (app/src/androidTest).
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

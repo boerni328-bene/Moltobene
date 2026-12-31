@@ -1,10 +1,11 @@
 package com.moltobene.app.ui.edit
 
+import androidx.compose.material3.Button
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.moltobene.app.data.voice.DictationState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.DisposableEffect
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.core.content.ContextCompat
 import android.content.pm.PackageManager
 import android.Manifest
@@ -17,7 +18,6 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -343,9 +343,10 @@ fun EditScreen(
                         // Das Speichern der Originalseiten kann auf günstigen Handys einige Sekunden dauern.
                         CircularProgressIndicator(modifier = Modifier.padding(horizontal = Spacing.m).size(24.dp))
                     } else {
-                        TextButton(
+                        Button(
                             onClick = { viewModel.requestSave(onRecipeSaved) },
                             enabled = !viewModel.isLoading && !busy,
+                            modifier = Modifier.padding(end = Spacing.s),
                         ) {
                             Text(stringResource(R.string.save))
                         }
@@ -380,6 +381,21 @@ fun EditScreen(
                         TextButton(onClick = viewModel::dismissProblem) { Text(stringResource(R.string.notice_dismiss)) }
                     }
                 }
+                OutlinedTextField(
+                    value = viewModel.title,
+                    onValueChange = { viewModel.title = it },
+                    label = { Text(stringResource(R.string.field_title)) },
+                    isError = viewModel.titleError,
+                    supportingText = if (viewModel.titleError) {
+                        { Text(stringResource(R.string.field_title_missing)) }
+                    } else {
+                        null
+                    },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
                 PhotoSection(
                     viewModel = viewModel,
                     onChoose = {
@@ -402,41 +418,41 @@ fun EditScreen(
                     onImportLink = { showLinkDialog = true },
                 )
 
-                OutlinedTextField(
-                    value = viewModel.title,
-                    onValueChange = { viewModel.title = it },
-                    label = { Text(stringResource(R.string.field_title)) },
-                    isError = viewModel.titleError,
-                    supportingText = if (viewModel.titleError) {
-                        { Text(stringResource(R.string.field_title_missing)) }
-                    } else {
-                        null
+                FieldPair(
+                    first = { modifier ->
+                        OutlinedTextField(
+                            value = viewModel.servings,
+                            onValueChange = { value ->
+                                if (value.length <= 3 && value.all { it.isDigit() }) viewModel.servings = value
+                            },
+                            label = { Text(stringResource(R.string.servings)) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            modifier = modifier,
+                        )
                     },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
-                    modifier = Modifier.fillMaxWidth(),
+                    second = { modifier ->
+                        OutlinedTextField(
+                            value = viewModel.servingsUnit,
+                            onValueChange = { viewModel.servingsUnit = it },
+                            label = { Text(stringResource(R.string.field_servings_unit)) },
+                            placeholder = { Text(stringResource(R.string.field_servings_unit_hint)) },
+                            singleLine = true,
+                            modifier = modifier,
+                        )
+                    },
+                    secondWeight = 2f,
                 )
 
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-                    OutlinedTextField(
-                        value = viewModel.servings,
-                        onValueChange = { value ->
-                            if (value.length <= 3 && value.all { it.isDigit() }) viewModel.servings = value
-                        },
-                        label = { Text(stringResource(R.string.servings)) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier.weight(1f),
-                    )
-                    OutlinedTextField(
-                        value = viewModel.servingsUnit,
-                        onValueChange = { viewModel.servingsUnit = it },
-                        label = { Text(stringResource(R.string.field_servings_unit)) },
-                        placeholder = { Text(stringResource(R.string.field_servings_unit_hint)) },
-                        singleLine = true,
-                        modifier = Modifier.weight(2f),
-                    )
-                }
+                // Mit Zeit lässt sich das Kochbuch nach „Schnellste zuerst“ sortieren.
+                FieldPair(
+                    first = { modifier ->
+                        MinutesField(viewModel.prepMinutes, { viewModel.prepMinutes = it }, R.string.field_prep_minutes, modifier)
+                    },
+                    second = { modifier ->
+                        MinutesField(viewModel.totalMinutes, { viewModel.totalMinutes = it }, R.string.field_total_minutes, modifier)
+                    },
+                )
 
                 OutlinedTextField(
                     value = viewModel.ingredients,

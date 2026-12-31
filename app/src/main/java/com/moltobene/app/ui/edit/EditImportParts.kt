@@ -1,6 +1,7 @@
 package com.moltobene.app.ui.edit
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -14,10 +15,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -140,7 +144,7 @@ internal fun RecognitionSection(
                     onRetry = viewModel::retryRecognition,
                 )
                 else -> {
-                    ImportChips(enabled, onImportLink, onStart, onImportText)
+                    ImportButton(enabled, onImportLink, onStart, onImportText)
                 }
             }
         }
@@ -384,24 +388,34 @@ internal fun LinkImportDialog(initial: String, onImport: (String) -> Unit, onDis
     )
 }
 
-/** Die Wege „Aus Link / Foto / Text übernehmen“ als kleine Chips statt dreier großer Schaltflächen. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.material3.ExperimentalMaterial3Api::class)
+/**
+ * Die Wege „Aus Link / Foto / Text übernehmen“ hinter einem Knopf: Der Weg ist meist schon vor dem Formular gewählt, hier
+ * sollen sie Titel und Zutaten nicht nach unten schieben.
+ */
 @Composable
-internal fun ImportChips(enabled: Boolean, onLink: () -> Unit, onPhoto: () -> Unit, onText: () -> Unit) {
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        for ((icon, label, action) in listOf(
-            Triple(R.drawable.ic_link, R.string.import_from_link, onLink),
-            Triple(R.drawable.ic_document_scanner, R.string.import_from_photo, onPhoto),
-            Triple(R.drawable.ic_content_paste, R.string.import_from_text, onText),
-        )) {
-            androidx.compose.material3.AssistChip(
-                onClick = action,
-                enabled = enabled,
-                label = { Text(stringResource(label)) },
-                leadingIcon = {
-                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(18.dp))
-                },
-            )
+internal fun ImportButton(enabled: Boolean, onLink: () -> Unit, onPhoto: () -> Unit, onText: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }, enabled = enabled) {
+            Icon(painterResource(R.drawable.ic_move_to_inbox), contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(Spacing.s))
+            Text(stringResource(R.string.import_recipe))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for ((icon, label, action) in listOf(
+                Triple(R.drawable.ic_link, R.string.import_from_link, onLink),
+                Triple(R.drawable.ic_document_scanner, R.string.import_from_photo, onPhoto),
+                Triple(R.drawable.ic_content_paste, R.string.import_from_text, onText),
+            )) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(label)) },
+                    leadingIcon = { Icon(painterResource(icon), contentDescription = null) },
+                    onClick = {
+                        open = false
+                        action()
+                    },
+                )
+            }
         }
     }
 }

@@ -44,6 +44,7 @@ import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import com.moltobene.app.ui.components.AppSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -119,7 +120,6 @@ import com.moltobene.app.data.dough.Preferment
 import com.moltobene.app.data.dough.SectionKind
 import com.moltobene.app.data.dough.YeastKind
 import com.moltobene.app.data.dough.DoughYeast
-import com.moltobene.app.ui.components.AppTitle
 import com.moltobene.app.ui.components.AppTitleWithScreen
 import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.components.scrollFade
@@ -168,6 +168,13 @@ fun DoughScreen(
     val bar = remember { DoughBarActions() }
     var helpOpen by rememberSaveable { mutableStateOf(false) }
     val leavened = type == DoughType.PIZZA || type == DoughType.BREAD
+    if (viewModel.writeFailed) {
+        val errorText = stringResource(R.string.write_error)
+        LaunchedEffect(Unit) {
+            snackbarHostState.showSnackbar(errorText)
+            viewModel.writeFailed = false
+        }
+    }
     if (helpOpen && leavened) {
         DoughHelpDialog(
             topics = helpTopics("all"),
@@ -400,11 +407,13 @@ internal fun NumberField(
     val current = parseNumber(value)
     val default = stepping?.default
     val atDefault = default != null && DoughStepper.isDefault(current, default)
-    val field: @Composable (Modifier) -> Unit = { m ->
+    // Bei großer Schrift steht der Name ganz über dem Feld; im Rahmen wäre er abgeschnitten („Im Vorteig (% vom …“).
+    val large = isLargeText()
+    val input: @Composable (Modifier) -> Unit = { m ->
         OutlinedTextField(
             value = value,
             onValueChange = onChange,
-            label = { Text(label, maxLines = 1) },
+            label = if (large) null else { { Text(label, maxLines = 1) } },
             suffix = suffix?.let { { Text(it) } },
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
@@ -412,8 +421,18 @@ internal fun NumberField(
             // Geänderte Werte stehen fett (Standardwerte gibt es nur gemeinsam über „Zurücksetzen“).
             textStyle = LocalTextStyle.current.copy(fontWeight = if (default != null && !atDefault) FontWeight.Bold else null),
             keyboardOptions = KeyboardOptions(keyboardType = if (integer) KeyboardType.Number else KeyboardType.Decimal),
-            modifier = m,
+            modifier = if (large) m.semantics { contentDescription = label } else m,
         )
+    }
+    val field: @Composable (Modifier) -> Unit = { m ->
+        if (large) {
+            Column(modifier = m, verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                Text(label, style = MaterialTheme.typography.labelLarge)
+                input(Modifier.fillMaxWidth())
+            }
+        } else {
+            input(m)
+        }
     }
     if (stepping == null) {
         field(modifier)
@@ -598,11 +617,15 @@ private fun ValueSlider(
     val steps = if (!curved && ticks in 2..20) ticks - 1 else 0
     val markColor = MaterialTheme.colorScheme.tertiary
     val defaultPosition = stepping.default?.let { DoughStepper.positionOf(it, bounds, curved) }
+    // Das Feld gibt den Wert vor: Nach jeder Änderung rückt der Regler auf den gerundeten Wert nach.
+    val slider = remember(steps) { SliderState(value = position, steps = steps) }
+    LaunchedEffect(slider, position) { slider.value = position }
     Slider(
-        value = position,
-        onValueChange = { onChange(DoughStepper.valueAt(it, bounds, curved, step, stepping.range)) },
-        valueRange = 0f..1f,
-        steps = steps,
+        state = slider,
+        onValueChange = {
+            slider.value = it
+            onChange(DoughStepper.valueAt(it, bounds, curved, step, stepping.range))
+        },
         // Schlanker Regler: dünne Leiste, kleiner Daumen, keine Rastpunkte; die Höhe bleibt zum Treffen bei 36 dp.
         thumb = {
             Box(
@@ -881,7 +904,7 @@ private fun DoughForm(
         seeds = parseNumber(seedsText),
         mainYeast = parseNumber(mainYeastText),
     )
-    val result = DoughCalculator.calculate(input)
+    val result = remember(input) { DoughCalculator.calculate(input) }
     val issues = (result as? DoughResult.Invalid)?.issues.orEmpty()
     fun issueFor(field: DoughField): DoughIssue? = issues.firstOrNull {
         (it is DoughIssue.NotANumber && it.field == field) || (it is DoughIssue.OutOfRange && it.field == field) ||
@@ -1185,7 +1208,11 @@ private fun DoughForm(
     val withMainYeast = preferment.carriesYeast && parseNumber(mainYeastText).let { !it.isFinite() || it > 0 }
     val yeastName = stringResource(AndroidDoughTexts.yeastName(yeastKind))
     val yeastAmount = success?.let {
-        stringResource(R.string.dough_summary_value, DoughNumbers.weight(DoughSummary.yeastGrams(it), LineRole.YEAST, language, unit), yeastName)
+        stringResource(
+            R.string.dough_summary_value,
+            DoughNumbers.weight(DoughSummary.yeastGrams(it), LineRole.YEAST, language, unit),
+            stringResource(AndroidDoughTexts.yeastIngredient(yeastKind)),
+        )
     } ?: yeastName
     val yeastParts = if (withMainYeast) {
         listOf(
@@ -1740,7 +1767,7 @@ private fun YeastEquivalent(result: DoughResult.Success, yeastKind: YeastKind, m
     val resources = LocalResources.current
     val others = YeastKind.entries.filter { it != yeastKind }.joinToString(", ") { other ->
         val grams = DoughNumbers.grams(yeastKind.convert(yeastGrams, other), LineRole.YEAST, language)
-        resources.getString(R.string.dough_yeast_item, grams, resources.getString(AndroidDoughTexts.yeastName(other)))
+        resources.getString(R.string.dough_yeast_item, grams, resources.getString(AndroidDoughTexts.yeastIngredient(other)))
     }
     Text(stringResource(R.string.dough_yeast_equal, others), style = MaterialTheme.typography.bodySmall, modifier = modifier)
 }

@@ -1,0 +1,25 @@
+# Teile der App, die Android vorab übersetzen soll, damit Start, Blättern und Öffnen eines Rezepts auf günstigen
+# Handys von Anfang an flüssig sind. Von Hand gepflegt; die Bibliotheken (Compose, Navigation …) bringen ihre eigenen
+# Listen mit. Erkennung, Übersetzung und Übernahme stehen bewusst nicht darin: Sie laufen selten.
+HSPLcom/moltobene/app/MoltobeneApplication;->**(**)**
+HSPLcom/moltobene/app/AppContainer;->**(**)**
+HSPLcom/moltobene/app/MainActivity**->**(**)**
+HSPLcom/moltobene/app/data/AppPreferences**->**(**)**
+HSPLcom/moltobene/app/data/RecipeRepository**->**(**)**
+HSPLcom/moltobene/app/data/db/**->**(**)**
+HSPLcom/moltobene/app/data/photos/PhotoStore**->**(**)**
+HSPLcom/moltobene/app/ui/theme/**->**(**)**
+HSPLcom/moltobene/app/ui/navigation/**->**(**)**
+HSPLcom/moltobene/app/ui/components/**->**(**)**
+HSPLcom/moltobene/app/ui/home/**->**(**)**
+HSPLcom/moltobene/app/ui/collection/**->**(**)**
+HSPLcom/moltobene/app/ui/recipe/**->**(**)**
+Lcom/moltobene/app/MoltobeneApplication;
+Lcom/moltobene/app/AppContainer;
+Lcom/moltobene/app/MainActivity;
+Lcom/moltobene/app/data/db/**;
+Lcom/moltobene/app/ui/theme/**;
+Lcom/moltobene/app/ui/navigation/**;
+Lcom/moltobene/app/ui/components/**;
+Lcom/moltobene/app/ui/home/**;
+Lcom/moltobene/app/ui/collection/**;

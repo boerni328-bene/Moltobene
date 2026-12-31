@@ -12,6 +12,7 @@ import com.moltobene.app.data.Adjustment
 import com.moltobene.app.data.DoughRun
 import com.moltobene.app.data.Recipe
 import com.moltobene.app.data.RecipeRepository
+import com.moltobene.app.data.guardWrite
 import com.moltobene.app.data.dough.DoughBakePlan
 import com.moltobene.app.data.dough.DoughRunPlanner
 import com.moltobene.app.data.ocr.CropArea
@@ -149,9 +150,7 @@ class RecipeViewModel(
         val bake = bakeAt.value
         val timeline = timeline()
         savedStateHandle[KEY_BAKE_AT] = null
-        viewModelScope.launch {
-            repository.saveRun(if (bake == null || timeline.isEmpty()) run else DoughBakePlan.startNow(timeline, run, bake, now))
-        }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(if (bake == null || timeline.isEmpty()) run else DoughBakePlan.startNow(timeline, run, bake, now)) } }
     }
 
     /** „Planen“: Der Teig wartet bis zum Start, der sich rückwärts aus dem Backtermin ergibt. */
@@ -166,7 +165,7 @@ class RecipeViewModel(
             bakeAt = bake,
             planned = true,
         )
-        viewModelScope.launch { repository.saveRun(run) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(run) } }
     }
 
     /** „Jetzt starten“ bei einem geplanten Teig: Der Backtermin bleibt, soweit es geht. */
@@ -179,31 +178,31 @@ class RecipeViewModel(
         } else {
             DoughBakePlan.startNow(timeline, run, bake, now)
         }
-        viewModelScope.launch { repository.saveRun(started) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(started) } }
     }
 
     /** „Phase abschließen“: Die laufende Phase endet jetzt, die Folgezeiten rechnen ab hier neu. */
     fun completePhase(run: DoughRun) {
         val count = (state.value as? RecipeUiState.Content)?.recipe?.timeline?.size ?: return
-        viewModelScope.launch { repository.saveRun(DoughRunPlanner.complete(run, count, System.currentTimeMillis())) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(DoughRunPlanner.complete(run, count, System.currentTimeMillis())) } }
     }
 
     /** Dauer einer Phase nur für diesen Teig ändern (0.78.0). */
     fun setPhaseDuration(run: DoughRun, index: Int, minutes: Int) {
-        viewModelScope.launch { repository.saveRun(DoughRunPlanner.setDuration(run, index, minutes)) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(DoughRunPlanner.setDuration(run, index, minutes)) } }
     }
 
     /** Korrigieren, wann eine erledigte Phase fertig war (0.78.0). */
     fun setPhaseDoneAt(run: DoughRun, index: Int, time: Long) {
-        viewModelScope.launch { repository.saveRun(DoughRunPlanner.setDoneAt(run, index, time, System.currentTimeMillis())) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(DoughRunPlanner.setDoneAt(run, index, time, System.currentTimeMillis())) } }
     }
 
     fun undoPhase(run: DoughRun) {
-        viewModelScope.launch { repository.saveRun(DoughRunPlanner.undo(run)) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.saveRun(DoughRunPlanner.undo(run)) } }
     }
 
     fun removeRun(run: DoughRun) {
-        viewModelScope.launch { repository.deleteRun(run.id) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.deleteRun(run.id) } }
     }
 
     fun toggleIngredient(index: Int, text: String) {
@@ -358,24 +357,29 @@ class RecipeViewModel(
         }
     }
 
+    /** true, wenn das Speichern gescheitert ist (z. B. Speicher voll); die Oberfläche meldet es und setzt es zurück. */
+    var writeFailed by mutableStateOf(false)
+
     /** Favorit setzen oder entfernen; Änderungszeit und Inhalt des Rezepts bleiben unberührt. */
     fun toggleFavorite() {
         val recipe = (state.value as? RecipeUiState.Content)?.recipe ?: return
-        viewModelScope.launch { repository.save(recipe.copy(favorite = !recipe.favorite)) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.save(recipe.copy(favorite = !recipe.favorite)) } }
     }
 
     /** Eigene Notiz zum Rezept speichern (#61); zählt als Änderung, damit der Hinweis zum Sichern sie mitzählt. */
     fun saveNotes(notes: String) {
         val recipe = (state.value as? RecipeUiState.Content)?.recipe ?: return
         if (notes == recipe.notes) return
-        viewModelScope.launch { repository.save(recipe.copy(notes = notes, updatedAt = System.currentTimeMillis())) }
+        viewModelScope.launch { guardWrite({ writeFailed = true }) { repository.save(recipe.copy(notes = notes, updatedAt = System.currentTimeMillis())) } }
     }
 
     fun delete(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            repository.delete(recipeId)
-            translations.delete(recipeId)
-            onDeleted()
+            guardWrite({ writeFailed = true }) {
+                repository.delete(recipeId)
+                translations.delete(recipeId)
+                onDeleted()
+            }
         }
     }
 

@@ -47,7 +47,7 @@ data class WebRecipe(
     ).joinToString("\n\n")
 }
 
-/** Dauern aus Rezeptangaben: ISO 8601 („PT1H30M“, „P0DT0H20M“) oder einfache Angaben wie „30 Min.“. */
+/** Dauern aus Rezeptangaben: ISO 8601 („PT1H30M“, „P0DT0H20M“, „P0Y0M0DT0H35M0.000S“) oder einfache Angaben wie „30 Min.“. */
 object RecipeDuration {
 
     fun minutes(text: String?): Int? {
@@ -65,7 +65,7 @@ object RecipeDuration {
     }
 
     private const val MAX_MINUTES = 7 * 24 * 60
-    private val ISO = Regex("P(?:(\\d+(?:\\.\\d+)?)D)?(?:T(?:(\\d+(?:\\.\\d+)?)H)?(?:(\\d+(?:\\.\\d+)?)M)?(?:(\\d+(?:\\.\\d+)?)S)?)?")
+    private val ISO = Regex("P(?:0+Y)?(?:0+M)?(?:0+W)?(?:(\\d+(?:\\.\\d+)?)D)?(?:T(?:(\\d+(?:\\.\\d+)?)H)?(?:(\\d+(?:\\.\\d+)?)M)?(?:(\\d+(?:\\.\\d+)?)S)?)?")
     private val PLAIN_HOURS = Regex("(\\d+(?:[.,]\\d+)?)\\s*(?:std|stunde|stunden|h|hr|hrs|hour|hours|ore|ora|heure|heures|hora|horas)\\b", RegexOption.IGNORE_CASE)
     private val PLAIN_MINUTES = Regex("(\\d+)\\s*(?:min|mins|minute|minuten|minutes|minuti|minutos)\\b", RegexOption.IGNORE_CASE)
 }

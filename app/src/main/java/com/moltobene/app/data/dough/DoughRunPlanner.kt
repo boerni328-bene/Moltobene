@@ -2,6 +2,9 @@ package com.moltobene.app.data.dough
 
 import com.moltobene.app.data.DoughRun
 import com.moltobene.app.data.TimelinePhase
+import java.time.Instant
+import java.time.LocalTime
+import java.time.ZoneId
 
 /**
  * Rechnet aus Zeitplan und Start eines laufenden Teigs (#71) aus, wann welche Phase frühestens und spätestens zu Ende
@@ -67,6 +70,27 @@ object DoughRunPlanner {
         val fixed = time.coerceAtMost(maxOf(upper, lower)).coerceAtLeast(lower)
         return run.copy(doneAt = run.doneAt.toMutableList().also { it[index] = fixed })
     }
+
+    /**
+     * Der Zeitpunkt zur eingetippten Uhrzeit, wann die erledigte Phase [index] fertig war. Meist ist es derselbe Tag wie
+     * bisher; um Mitternacht der Tag davor (0:05 Uhr getippt, 23:50 Uhr gemeint) oder danach. Es zählt der erste Tag, der
+     * zwischen das Ende der vorigen und der nächsten Phase passt und nicht in der Zukunft liegt.
+     */
+    fun doneTime(run: DoughRun, index: Int, time: LocalTime, now: Long, zone: ZoneId): Long {
+        val before = run.doneAt.getOrNull(index) ?: return now
+        // Die Eingabe kennt keine Sekunden: Dieselbe Minute wie das Ende der vorigen Phase gilt noch.
+        val lower = (run.doneAt.getOrNull(index - 1) ?: run.startedAt).let { it - it % MINUTE_MILLIS }
+        val range = lower..(run.doneAt.getOrNull(index + 1) ?: now)
+        val day = Instant.ofEpochMilli(before).atZone(zone).toLocalDate()
+        fun on(offset: Long) = day.plusDays(offset).atTime(time).atZone(zone).toInstant().toEpochMilli()
+        val sameDay = on(0)
+        // Viel später am selben Tag ist unwahrscheinlich: Korrigiert wird, was zu spät angetippt wurde.
+        if (sameDay in range && sameDay - before <= HALF_DAY_MILLIS) return sameDay
+        return listOf(on(-1), sameDay, on(1)).firstOrNull { it in range } ?: sameDay
+    }
+
+    private const val MINUTE_MILLIS = 60 * 1000L
+    private const val HALF_DAY_MILLIS = 12 * 60 * MINUTE_MILLIS
 
     /** Nimmt den letzten Abschluss zurück (wenn irrtümlich getippt). */
     fun undo(run: DoughRun): DoughRun = run.copy(doneAt = run.doneAt.dropLast(1))

@@ -36,6 +36,20 @@ class CollectionSortTest {
     }
 
     @Test
+    fun numbersInTitlesCountAsNumbers() {
+        val items = listOf(Item("Rezept 10"), Item("Rezept 2"), Item("Rezept 1"), Item("Rezepte"))
+        assertEquals(listOf("Rezept 1", "Rezept 2", "Rezept 10", "Rezepte"), order(items, CollectionSort.TITLE))
+    }
+
+    @Test
+    fun fastestFirstAndWithoutTimeLast() {
+        val minutes = mapOf("Brot" to 180, "Salat" to 15, "Apfelmus" to 15)
+        val items = listOf(Item("Brot"), Item("Suppe"), Item("Salat"), Item("Apfelmus"))
+        val sorted = CollectionSort.order(items, CollectionSort.FASTEST, Locale.GERMAN, { it.title }, { it.createdAt }, { minutes[it.title] })
+        assertEquals(listOf("Apfelmus", "Salat", "Brot", "Suppe"), sorted.map { it.title })
+    }
+
+    @Test
     fun emptyListStaysEmpty() {
         assertEquals(emptyList<String>(), order(emptyList(), CollectionSort.RECENT))
     }

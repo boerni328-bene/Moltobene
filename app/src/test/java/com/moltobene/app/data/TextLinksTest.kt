@@ -38,6 +38,21 @@ class TextLinksTest {
     }
 
     @Test
+    fun beiMehrerenLinksZaehltDerErste() {
+        val shared = TextLinks.sharedLinks("Apfelkuchen\nhttps://example.org/a Geteilt mit https://example.com/app")
+        assertEquals("https://example.org/a", shared?.url)
+        assertEquals("Apfelkuchen", shared?.title)
+        // Ein Link allein ist der Fall von sharedLink, ein ganzes Rezept keiner.
+        assertNull(TextLinks.sharedLinks("https://example.org/a"))
+        assertNull(TextLinks.sharedLinks("Zutaten\n200 g Mehl\n2 Eier\nhttps://example.org/a\nhttps://example.org/b"))
+    }
+
+    @Test
+    fun auszeichnungGehoertNichtZumLink() {
+        assertEquals(listOf("https://example.org/rezept"), TextLinks.all("*https://example.org/rezept*"))
+    }
+
+    @Test
     fun satzzeichenAmEndeGehoerenNichtZumLink() {
         assertEquals(listOf("https://example.org/rezept"), TextLinks.all("Siehe https://example.org/rezept."))
         assertEquals(listOf("https://example.org/rezept"), TextLinks.all("(https://example.org/rezept)"))

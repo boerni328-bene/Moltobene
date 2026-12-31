@@ -3,6 +3,7 @@ package com.moltobene.app.ui.home
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -17,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -34,11 +36,12 @@ import androidx.compose.material3.Scaffold
 import com.moltobene.app.ui.components.AppSnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -50,6 +53,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -60,6 +64,8 @@ import com.moltobene.app.R
 import com.moltobene.app.ui.collection.AddChooser
 import com.moltobene.app.ui.collection.RecipeListItem
 import com.moltobene.app.ui.collection.Thumbnail
+import com.moltobene.app.ui.collection.recipeMeta
+import com.moltobene.app.ui.components.hyphenatedIfLarge
 import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.components.AppTitle
 import com.moltobene.app.ui.schedule.formatMoment
@@ -131,6 +137,9 @@ fun HomeScreen(
             onDismiss = { chooseAdd = false },
         )
     }
+    val scroll = rememberScrollState()
+    // Beim Blättern nach unten wird der Knopf zum Plus, wie im Kochbuch.
+    val addExpanded by remember { derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward } }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -147,6 +156,7 @@ fun HomeScreen(
             val addLabel = stringResource(R.string.add_short)
             ExtendedFloatingActionButton(
                 onClick = { chooseAdd = true },
+                expanded = addExpanded,
                 modifier = Modifier.semantics { contentDescription = addLabel },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.add_short)) },
@@ -159,10 +169,12 @@ fun HomeScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .readingWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scroll)
                 .padding(horizontal = Spacing.m),
             verticalArrangement = Arrangement.spacedBy(Spacing.s),
         ) {
+            // Ein laufender Teig wartet auf den nächsten Griff: Er steht vor allem anderen.
+            RunningDoughs(running = running, onOpenRecipe = onOpenRecipe)
             if (count == 0) {
                 // Noch keine Rezepte: statt eines Vorschlags der Weg zum ersten Rezept.
                 HomeTile(
@@ -176,14 +188,7 @@ fun HomeScreen(
                     SuggestionCard(item = item, onCook = { onOpenRecipe(item.id) }, onAnother = viewModel::suggestAnother)
                 }
             }
-            TileGrid(
-                count = count,
-                running = running,
-                onOpenCollection = onOpenCollection,
-                onOpenDough = onOpenDough,
-                onOpenBasics = onOpenBasics,
-                onOpenRecipe = onOpenRecipe,
-            )
+            TileGrid(count = count, onOpenCollection = onOpenCollection, onOpenDough = onOpenDough, onOpenBasics = onOpenBasics)
             RecentRow(recent = recent, onOpenRecipe = onOpenRecipe)
             // Platz unter der letzten Kachel, damit der Knopf „Hinzufügen“ nichts verdeckt.
             Spacer(Modifier.size(72.dp))
@@ -225,6 +230,7 @@ private fun HomeTile(@DrawableRes icon: Int, title: String, subtitle: String?, o
 @Composable
 private fun SuggestionCard(item: RecipeListItem, onCook: () -> Unit, onAnother: () -> Unit) {
     val title = item.title.ifBlank { stringResource(R.string.untitled_recipe) }
+    val meta = recipeMeta(item)
     val hasPhoto = item.thumbnail != null
     Card(
         onClick = onCook,
@@ -243,7 +249,8 @@ private fun SuggestionCard(item: RecipeListItem, onCook: () -> Unit, onAnother: 
                         .padding(start = Spacing.m, end = 56.dp, top = Spacing.l, bottom = Spacing.s),
                 ) {
                     Text(stringResource(R.string.home_today_title), style = MaterialTheme.typography.labelLarge, color = Color.White.copy(alpha = 0.85f))
-                    Text(title, style = MaterialTheme.typography.titleMedium, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(title, style = MaterialTheme.typography.titleLarge, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (meta.isNotEmpty()) Text(meta, style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.85f))
                 }
                 IconButton(onClick = onAnother, modifier = Modifier.align(Alignment.BottomEnd)) {
                     Icon(
@@ -266,6 +273,9 @@ private fun SuggestionCard(item: RecipeListItem, onCook: () -> Unit, onAnother: 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (meta.isNotEmpty()) {
+                        Text(meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
                 IconButton(onClick = onAnother) {
                     Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.home_today_another))
@@ -276,68 +286,75 @@ private fun SuggestionCard(item: RecipeListItem, onCook: () -> Unit, onAnother: 
 }
 
 /**
- * Vier kompakte Kacheln in zwei Reihen: Kochbuch (mit der Zahl der Rezepte) und Teigrechner, darunter Grundrezepte und,
- * solange ein Teig läuft, „Laufende Teige“. Bei großer Schrift untereinander.
+ * Laufende Teige (#71) und der nächste geplante (0.77.0) über die ganze Breite, damit Schritt und Uhrzeit nicht in einer
+ * schmalen Kachel umbrechen. Höchstens [MAX_RUNNING] laufende; weitere stehen in ihren Rezepten.
  */
 @Composable
-private fun TileGrid(
-    count: Int?,
-    running: List<RunningDough>,
-    onOpenCollection: () -> Unit,
-    onOpenDough: () -> Unit,
-    onOpenBasics: () -> Unit,
-    onOpenRecipe: (String) -> Unit,
-) {
-    val recipesText = count?.let { pluralStringResource(R.plurals.home_recipes_count, it, it) }
+private fun RunningDoughs(running: List<RunningDough>, onOpenRecipe: (String) -> Unit) {
     val context = LocalContext.current
-    // Laufende Teige zuerst; ein geplanter Teig (0.77.0) bekommt eine eigene Kachel, der nächste Start zuerst.
-    val active = running.filterNot { it.planned }
-    val nextPlanned = running.filter { it.planned }.minByOrNull { it.earliest }
-    val plannedText = nextPlanned?.let { planned ->
-        val name = planned.title.ifBlank { stringResource(R.string.untitled_recipe) }
-        val start = stringResource(R.string.schedule_plan_start, formatMoment(context, planned.earliest))
-        val bake = planned.bakeAt?.let { "\n" + stringResource(R.string.schedule_bake_planned, formatMoment(context, it)) }.orEmpty()
-        "$name\n$start$bake"
-    }
-    val runningText = active.firstOrNull()?.let { first ->
-        val name = first.title.ifBlank { stringResource(R.string.untitled_recipe) }
-        val phase = if (first.phase == null) stringResource(R.string.schedule_finished) else stringResource(R.string.schedule_now, first.phase)
-        val next = if (first.phase == null) "" else "\n" + if (first.earliest == first.latest) {
-            stringResource(R.string.schedule_next_at, formatMoment(context, first.earliest))
+    running.filterNot { it.planned }.sortedBy { it.earliest }.take(MAX_RUNNING).forEach { dough ->
+        val lines = if (dough.phase == null) {
+            listOf(stringResource(R.string.schedule_finished))
         } else {
-            stringResource(R.string.schedule_next_range, formatMoment(context, first.earliest), formatMoment(context, first.latest))
+            listOf(
+                stringResource(R.string.schedule_now, dough.phase),
+                if (dough.earliest == dough.latest) {
+                    stringResource(R.string.schedule_next_at, formatMoment(context, dough.earliest))
+                } else {
+                    stringResource(R.string.schedule_next_range, formatMoment(context, dough.earliest), formatMoment(context, dough.latest))
+                },
+            )
         }
-        "$name\n$phase$next"
+        DoughCard(stringResource(R.string.home_running_title), dough, lines, onOpenRecipe)
     }
-    val tiles = buildList<@Composable (Modifier) -> Unit> {
-        add { m -> CompactTile(R.drawable.ic_grid_view, stringResource(R.string.home_recipes_title), recipesText, onOpenCollection, m) }
-        add { m -> CompactTile(R.drawable.ic_calculate, stringResource(R.string.dough_title), stringResource(R.string.home_dough_text), onOpenDough, m) }
-        add { m -> CompactTile(R.drawable.ic_menu_book, stringResource(R.string.basics_title), stringResource(R.string.home_basics_text), onOpenBasics, m) }
-        if (runningText != null) {
-            add { m ->
-                CompactTile(
-                    R.drawable.ic_restaurant,
-                    stringResource(R.string.home_running_title),
-                    runningText,
-                    { onOpenRecipe(active.first().recipeId) },
-                    m,
-                    tertiary = true,
-                )
+    running.filter { it.planned }.minByOrNull { it.earliest }?.let { planned ->
+        val lines = listOfNotNull(
+            stringResource(R.string.schedule_plan_start, formatMoment(context, planned.earliest)),
+            planned.bakeAt?.let { stringResource(R.string.schedule_bake_planned, formatMoment(context, it)) },
+        )
+        DoughCard(stringResource(R.string.home_planned_title), planned, lines, onOpenRecipe)
+    }
+}
+
+private const val MAX_RUNNING = 3
+
+@Composable
+private fun DoughCard(label: String, dough: RunningDough, lines: List<String>, onOpenRecipe: (String) -> Unit) {
+    Card(
+        onClick = { onOpenRecipe(dough.recipeId) },
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        ),
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+            modifier = Modifier.fillMaxWidth().padding(Spacing.m),
+        ) {
+            Icon(painterResource(R.drawable.ic_restaurant), contentDescription = null, modifier = Modifier.size(24.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelLarge)
+                Text(dough.title.ifBlank { stringResource(R.string.untitled_recipe) }, style = MaterialTheme.typography.titleMedium)
+                lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
             }
         }
-        if (plannedText != null && nextPlanned != null) {
-            add { m ->
-                CompactTile(
-                    R.drawable.ic_restaurant,
-                    stringResource(R.string.home_planned_title),
-                    plannedText,
-                    { onOpenRecipe(nextPlanned.recipeId) },
-                    m,
-                    tertiary = true,
-                )
-            }
-        }
     }
+}
+
+/**
+ * Kompakte Kacheln in zwei Spalten: Kochbuch (mit der Zahl der Rezepte) und Teigrechner, darunter Grundrezepte über die
+ * ganze Breite. Bei großer Schrift untereinander.
+ */
+@Composable
+private fun TileGrid(count: Int?, onOpenCollection: () -> Unit, onOpenDough: () -> Unit, onOpenBasics: () -> Unit) {
+    val recipesText = count?.let { pluralStringResource(R.plurals.home_recipes_count, it, it) }
+    val tiles = listOf<@Composable (Modifier) -> Unit>(
+        { m -> CompactTile(R.drawable.ic_grid_view, stringResource(R.string.home_recipes_title), recipesText, onOpenCollection, m) },
+        { m -> CompactTile(R.drawable.ic_calculate, stringResource(R.string.dough_title), stringResource(R.string.home_dough_text), onOpenDough, m) },
+        { m -> CompactTile(R.drawable.ic_menu_book, stringResource(R.string.basics_title), stringResource(R.string.home_basics_text), onOpenBasics, m) },
+    )
     if (isLargeText()) {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
             tiles.forEach { it(Modifier.fillMaxWidth()) }
@@ -361,13 +378,12 @@ private fun CompactTile(
     subtitle: String?,
     onClick: () -> Unit,
     modifier: Modifier,
-    tertiary: Boolean = false,
 ) {
     Card(
         onClick = onClick,
         colors = CardDefaults.cardColors(
-            containerColor = if (tertiary) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = if (tertiary) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         ),
         modifier = modifier,
     ) {
@@ -375,13 +391,12 @@ private fun CompactTile(
             // Das Symbol steht über dem Titel, damit lange Namen („Grundrezepte“) nie mitten im Wort umbrechen.
             Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
             Text(title, style = MaterialTheme.typography.titleMedium)
-            // Mehrere Zeilen als einzelne Texte, damit z. B. der Titel eines laufenden Teigs für sich lesbar bleibt.
-            subtitle?.lines()?.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+            subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
 }
 
-/** „Zuletzt geöffnet“: Überschrift und eine Reihe Vorschaubilder (höchstens fünf, feste Größe); Tippen öffnet das Rezept. */
+/** „Zuletzt geöffnet“: höchstens fünf kleine Karten mit Foto und Titel zum Durchwischen; Tippen öffnet das Rezept. */
 @Composable
 private fun RecentRow(recent: List<RecipeListItem>, onOpenRecipe: (String) -> Unit) {
     if (recent.isEmpty()) return
@@ -390,17 +405,28 @@ private fun RecentRow(recent: List<RecipeListItem>, onOpenRecipe: (String) -> Un
         style = MaterialTheme.typography.labelLarge,
         modifier = Modifier.padding(top = Spacing.xs).semantics { heading() },
     )
-    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+    val large = isLargeText()
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+    ) {
         for (item in recent.take(5)) {
             val title = item.title.ifBlank { stringResource(R.string.untitled_recipe) }
-            Box(
+            Column(
+                verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                 modifier = Modifier
-                    .size(56.dp)
+                    .width(if (large) 220.dp else 120.dp)
                     .clip(MaterialTheme.shapes.medium)
-                    .clickable(onClickLabel = title) { onOpenRecipe(item.id) }
-                    .semantics { contentDescription = title },
+                    .clickable(role = Role.Button) { onOpenRecipe(item.id) },
             ) {
-                Thumbnail(item, title, Modifier.fillMaxSize())
+                Thumbnail(item, title, Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(MaterialTheme.shapes.medium))
+                Text(
+                    title,
+                    style = MaterialTheme.typography.labelLarge.hyphenatedIfLarge(),
+                    maxLines = if (large) Int.MAX_VALUE else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = Spacing.xs).padding(bottom = Spacing.xs),
+                )
             }
         }
     }

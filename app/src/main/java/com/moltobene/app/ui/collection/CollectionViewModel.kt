@@ -12,15 +12,18 @@ import androidx.compose.runtime.setValue
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import com.moltobene.app.data.RecipeRepository
+import com.moltobene.app.data.RecipeSummary
+import com.moltobene.app.data.SearchQuery
+import com.moltobene.app.data.guardWrite
 import java.util.Locale
 import kotlinx.coroutines.flow.Flow
 import com.moltobene.app.data.CollectionSort
 import com.moltobene.app.data.TagFilter
 import com.moltobene.app.data.TagCount
 import com.moltobene.app.data.Tag
-import com.moltobene.app.data.ocr.PendingRecognition
 import com.moltobene.app.data.photos.PhotoStore
 import com.moltobene.app.data.translate.RecipeTranslations
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -30,6 +33,7 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -43,6 +47,19 @@ data class RecipeListItem(
     val thumbnail: File?,
     val totalMinutes: Int? = null,
     val servings: Int? = null,
+    val servingsUnit: String? = null,
+)
+
+/** Kurzfassung für Listen und Karten, mit der Datei des Vorschaubilds. */
+internal fun RecipeSummary.toListItem(photoStore: PhotoStore) = RecipeListItem(
+    id = id,
+    title = title,
+    isDraft = isDraft,
+    favorite = favorite,
+    thumbnail = photoId?.let { photoStore.thumbFile(it) },
+    totalMinutes = totalMinutes,
+    servings = servings,
+    servingsUnit = servingsUnit,
 )
 
 /** Welche Rezepte die Sammlung zeigt (neben der Suche). */
@@ -60,6 +77,7 @@ sealed interface CollectionUiState {
         val tagCounts: List<TagCount> = emptyList(),
         /** Gewählte Schlagwörter (Namen); ein Rezept muss alle haben. */
         val selectedTags: Set<String> = emptySet(),
+        val sort: CollectionSort = CollectionSort.DEFAULT,
     ) : CollectionUiState
 }
 
@@ -67,10 +85,11 @@ sealed interface CollectionUiState {
 class CollectionViewModel(
     private val repository: RecipeRepository,
     private val photoStore: PhotoStore,
-    private val pendingRecognition: PendingRecognition,
     private val preferences: AppPreferences,
     private val translations: RecipeTranslations,
     private val sharer: RecipeSharer,
+    /** Namen der mitgelieferten Schlagwörter in der Sprache der Oberfläche, damit die Suche sie findet. */
+    private val tagLabels: () -> Map<String, String>,
 ) : ViewModel() {
 
     private val _query = MutableStateFlow("")
@@ -93,55 +112,45 @@ class CollectionViewModel(
 
     private val tagsByRecipe: Flow<Map<String, List<Tag>>> = repository.observeTagsByRecipe().catch { emit(emptyMap()) }
 
-    val state: StateFlow<CollectionUiState> = combine(_query, _filter, _selectedTags, _sort) { query, filter, tags, sort -> listOf(query, filter, tags, sort) }
-        .flatMapLatest { values ->
-            @Suppress("UNCHECKED_CAST")
-            val query = values[0] as String
-            val filter = values[1] as CollectionFilter
-            val chosen = values[2] as Set<String>
-            val sort = values[3] as CollectionSort
-            combine(repository.observeSummaries(query), tagsByRecipe) { summaries, tagsOf ->
-                val tagCounts = TagFilter.counts(tagsOf)
-                // Ein Schlagwort, das kein Rezept mehr hat, zählt nicht mehr als gewählt.
-                val selected = chosen.filterTo(HashSet()) { name -> tagCounts.any { it.tag.name == name } }
-                CollectionUiState.Content(
-                    items = CollectionSort.order(summaries, sort, Locale.getDefault(), { it.title }, { it.createdAt }).filter {
-                        when (filter) {
-                            CollectionFilter.ALL -> true
-                            CollectionFilter.FAVORITES -> it.favorite
-                            CollectionFilter.DRAFTS -> it.isDraft
-                        } && TagFilter.matches(tagsOf[it.id].orEmpty(), selected)
-                    }.map { summary ->
-                        RecipeListItem(
-                            id = summary.id,
-                            title = summary.title,
-                            isDraft = summary.isDraft,
-                            favorite = summary.favorite,
-                            thumbnail = summary.photoId?.let { photoStore.thumbFile(it) },
-                            totalMinutes = summary.totalMinutes,
-                            servings = summary.servings,
-                        )
-                    },
-                    query = query,
-                    filter = filter,
-                    hasFavorites = summaries.any { it.favorite },
-                    hasDrafts = summaries.any { it.isDraft },
-                    tagCounts = tagCounts,
-                    selectedTags = selected,
-                ) as CollectionUiState
+    /** Treffer der Suche; nur eine neue Eingabe fragt die Datenbank, nicht ein anderer Filter. */
+    private val found: Flow<Pair<String, List<RecipeSummary>>> = _query.flatMapLatest { query ->
+        repository.observeSummaries(query, if (query.isBlank()) emptyMap() else tagLabels()).map { query to it }
+    }
+
+    // Sortieren, Filtern und Zählen laufen im Hintergrund, damit das Tippen auch mit 1.000 Rezepten flüssig bleibt.
+    val state: StateFlow<CollectionUiState> =
+        combine(found, tagsByRecipe, _filter, _selectedTags, _sort) { (query, summaries), tagsOf, filter, chosen, sort ->
+            val tagCounts = TagFilter.counts(tagsOf)
+            // Ein Schlagwort, das kein Rezept mehr hat, zählt nicht mehr als gewählt.
+            val selected = chosen.filterTo(HashSet()) { name -> tagCounts.any { it.tag.name == name } }
+            val visible = summaries.filter {
+                when (filter) {
+                    CollectionFilter.ALL -> true
+                    CollectionFilter.FAVORITES -> it.favorite
+                    CollectionFilter.DRAFTS -> it.isDraft
+                } && TagFilter.matches(tagsOf[it.id].orEmpty(), selected)
             }
+            val ordered = CollectionSort.order(visible, sort, Locale.getDefault(), { it.title }, { it.createdAt }, { it.totalMinutes?.takeIf { m -> m > 0 } })
+            // Beim Suchen stehen Treffer im Titel vor Treffern in Zutaten, Notizen oder Schlagwörtern.
+            val (inTitle, elsewhere) = if (query.isBlank()) ordered to emptyList<RecipeSummary>() else ordered.partition { SearchQuery.matchesTitle(it.title, query) }
+            CollectionUiState.Content(
+                items = (inTitle + elsewhere).map { it.toListItem(photoStore) },
+                query = query,
+                filter = filter,
+                hasFavorites = summaries.any { it.favorite },
+                hasDrafts = summaries.any { it.isDraft },
+                tagCounts = tagCounts,
+                selectedTags = selected,
+                sort = sort,
+            ) as CollectionUiState
         }
-        .catch { emit(CollectionUiState.Error) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CollectionUiState.Loading)
+            .flowOn(Dispatchers.Default)
+            .catch { emit(CollectionUiState.Error) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CollectionUiState.Loading)
 
     init {
         viewModelScope.launch { runCatching { preferences.collectionGrid() }.getOrNull()?.let { _grid.value = it } }
         viewModelScope.launch { runCatching { preferences.collectionSort() }.getOrNull()?.let { _sort.value = it } }
-        viewModelScope.launch {
-            runCatching { repository.cleanUpUnusedPhotos() }
-            runCatching { pendingRecognition.deleteLeftovers() }
-            runCatching { translations.deleteUnused(repository.updatedAtById().keys) }
-        }
     }
 
     fun onFilterChange(value: CollectionFilter) {
@@ -158,20 +167,34 @@ class CollectionViewModel(
         viewModelScope.launch { runCatching { preferences.setCollectionSort(value) } }
     }
 
+    /** true, wenn das Speichern gescheitert ist (z. B. Speicher voll); die Oberfläche meldet es und setzt es zurück. */
+    var writeFailed by mutableStateOf(false)
+
     /** Favorit eines Rezepts setzen oder entfernen (langes Berühren in der Liste). */
     fun toggleFavorite(id: String) {
         viewModelScope.launch {
-            val recipe = repository.getRecipe(id) ?: return@launch
-            repository.save(recipe.copy(favorite = !recipe.favorite))
+            guardWrite({ writeFailed = true }) {
+                repository.getRecipe(id)?.let { repository.save(it.copy(favorite = !it.favorite)) }
+            }
         }
     }
 
-    /** Rezept löschen, samt Übersetzung. */
-    fun delete(id: String) {
+    /** Rezept löschen, samt Übersetzung; [onDeleted] nur, wenn es geklappt hat. */
+    fun delete(id: String, onDeleted: () -> Unit) {
         viewModelScope.launch {
-            repository.delete(id)
-            translations.delete(id)
+            guardWrite({ writeFailed = true }) {
+                repository.delete(id)
+                translations.delete(id)
+                onDeleted()
+            }
         }
+    }
+
+    /** „Suche zurücksetzen“: keine Eingabe, kein Filter, kein Schlagwort. */
+    fun resetSearch() {
+        _query.value = ""
+        _filter.value = CollectionFilter.ALL
+        _selectedTags.value = emptySet()
     }
 
     /** true, solange das Teilen vorbereitet wird. */

@@ -242,6 +242,53 @@ class RecipePageTest {
         assertFalse(looksLikeRecipe(content.text))
     }
 
+    /** Die Rezeptdaten nennen nur die Zutaten: Die Schritte kommen aus dem Text unter ihrer Überschrift. */
+    @Test
+    fun fehlendeZubereitungAusDemText() {
+        val content = read(
+            """
+            <html lang="de"><head><title>Linsensuppe</title><meta property="og:image" content="https://example.org/og.jpg">
+            <script type="application/ld+json">{"@type":"Recipe","name":"Linsensuppe","recipeIngredient":["200 g Linsen"],
+              "image":"https://example.org/suppe.jpg"}</script>
+            </head><body><main>
+              <h2>Zutaten</h2><ul><li>200 g Linsen</li></ul>
+              <h2>Zubereitung</h2><p>Linsen waschen.</p><p>Eine Stunde kochen.</p>
+            </main></body></html>
+            """,
+        )
+        assertEquals(listOf("200 g Linsen"), content.recipe?.ingredients)
+        assertEquals(listOf("Linsen waschen.", "Eine Stunde kochen."), content.recipe?.steps)
+        // Das Vorschaufoto der Seite ist der Ersatz, falls sich das Foto des Rezepts nicht laden lässt.
+        assertEquals(listOf("https://example.org/suppe.jpg", "https://example.org/og.jpg"), content.recipe?.imageUrls)
+    }
+
+    @Test
+    fun ohneUeberschriftWirdNichtsErgaenzt() {
+        val content = read(
+            """
+            <html lang="de"><head><script type="application/ld+json">{"@type":"Recipe","name":"Suppe","recipeIngredient":["200 g Linsen"]}</script>
+            </head><body><main><p>Diese Suppe schmeckt im Winter am besten.</p></main></body></html>
+            """,
+        )
+        assertEquals(emptyList<String>(), content.recipe?.steps)
+    }
+
+    /** Zutaten in einer Randspalte mit Portionen-Feld: erst im zweiten Anlauf, wenn sonst keine Liste zu finden ist. */
+    @Test
+    fun zutatenInDerRandspalte() {
+        val content = read(
+            """
+            <html lang="de"><head><title>Brot</title></head><body><nav>Zutaten von A bis Z</nav><main>
+              <aside><form><h2>Zutaten</h2><ul><li>500 g Mehl</li></ul><button>Drucken</button></form></aside>
+              <h2>Zubereitung</h2><p>Teig kneten.</p>
+            </main></body></html>
+            """,
+        )
+        assertTrue(content.text, content.text.contains("500 g Mehl"))
+        assertFalse(content.text.contains("Drucken"))
+        assertFalse(content.text.contains("A bis Z"))
+    }
+
     @Test
     fun linkDirektAufEineRezeptdatei() {
         val json = """{"@type":"Recipe","name":"Tee","recipeIngredient":["1 Beutel Tee"],"recipeInstructions":"Aufgießen."}"""

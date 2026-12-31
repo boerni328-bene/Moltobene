@@ -3,6 +3,7 @@ package com.moltobene.app.data
 import android.content.Context
 import com.moltobene.app.data.db.MoltobeneDatabase
 import com.moltobene.app.data.photos.PhotoStore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -38,5 +39,27 @@ class RecipeRepositoryTest {
         // Jedes Buch nur einmal, das zuletzt genutzte zuerst, höchstens drei.
         assertEquals(listOf("Omas Kochbuch", "Backen mit Lea", "Zettel von Tante Ute"), repository.recentSourceNames())
         assertEquals(listOf("Omas Kochbuch"), repository.recentSourceNames(limit = 1))
+    }
+
+    @Test
+    fun sucheFindetAuchMittenImWort() = runBlocking {
+        repository.save(recipe(1, RecipeSource(SourceType.BOOK, name = "Omas Kochbuch"), 1).copy(title = "Apfelkuchen", ingredients = listOf(Ingredient("250 g Weizenmehl"))))
+        repository.save(recipe(2, null, 2).copy(title = "Tomatensoße", ingredients = listOf(Ingredient("800 g Tomaten")), notes = "Mit Kuchengabel testen"))
+        repository.save(recipe(3, null, 3).copy(title = "Bratäpfel", tags = listOf(Tag("Winterküche"), Tag("dessert", "dessert"))))
+        suspend fun search(text: String) = repository.observeSummaries(text, mapOf("dessert" to "Desserts")).first().map { it.title }
+
+        assertEquals(listOf("Apfelkuchen", "Tomatensoße"), search("kuchen"))
+        assertEquals(listOf("Apfelkuchen"), search("mehl"))
+        assertEquals(listOf("Tomatensoße"), search("sosse"))
+        // Umlaute zählen am Wortanfang nicht, Groß- und Kleinschreibung nie.
+        assertEquals(listOf("Bratäpfel"), search("bratapfel"))
+        assertEquals(listOf("Apfelkuchen", "Bratäpfel"), search("ÄPFEL"))
+        // Schlagwörter und Quelle; mehrere Wörter müssen alle vorkommen.
+        assertEquals(listOf("Bratäpfel"), search("winter"))
+        assertEquals(listOf("Bratäpfel"), search("Dessert"))
+        assertEquals(listOf("Apfelkuchen"), search("omas"))
+        assertEquals(listOf("Apfelkuchen"), search("kuchen mehl"))
+        assertEquals(emptyList<String>(), search("kuchen reis"))
+        assertEquals(emptyList<String>(), search("%"))
     }
 }

@@ -1,39 +1,30 @@
 package com.moltobene.app.ui.collection
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import com.moltobene.app.ui.components.AppSnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -42,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.LaunchedEffect
@@ -58,16 +50,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -75,10 +63,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moltobene.app.R
 import com.moltobene.app.ui.components.AppTitle
 import com.moltobene.app.ui.components.CenteredMessage
-import com.moltobene.app.ui.components.DraftLabel
-import com.moltobene.app.ui.components.OptionButton
 import com.moltobene.app.ui.components.PhotoPlaceholder
-import com.moltobene.app.ui.components.RecipePhoto
+import com.moltobene.app.ui.components.isLargeText
+import com.moltobene.app.ui.components.isShortHeight
 import com.moltobene.app.ui.theme.Spacing
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -133,12 +120,18 @@ fun CollectionScreen(
             confirmButton = {
                 TextButton(onClick = {
                     deleteTarget = null
-                    viewModel.delete(item.id)
-                    scope.launch { snackbarHostState.showSnackbar(deletedMessage) }
+                    viewModel.delete(item.id) { scope.launch { snackbarHostState.showSnackbar(deletedMessage) } }
                 }) { Text(stringResource(R.string.delete)) }
             },
             dismissButton = { TextButton(onClick = { deleteTarget = null }) { Text(stringResource(R.string.cancel)) } },
         )
+    }
+    if (viewModel.writeFailed) {
+        val errorText = stringResource(R.string.write_error)
+        LaunchedEffect(Unit) {
+            snackbarHostState.showSnackbar(errorText)
+            viewModel.writeFailed = false
+        }
     }
     // Beim Zurückkehren neu lesen, z. B. nachdem in den Einstellungen gesichert wurde (#51).
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshBackupHint() }
@@ -183,6 +176,26 @@ fun CollectionScreen(
         )
     }
 
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    // Beim Blättern nach unten wird der Knopf zum Plus, damit er weniger von der Liste verdeckt.
+    val addExpanded by remember(grid) {
+        val scroll: ScrollableState = if (grid) gridState else listState
+        derivedStateOf { !scroll.canScrollBackward || !scroll.lastScrolledForward }
+    }
+    (state as? CollectionUiState.Content)?.let { content ->
+        // Neue Suche, Filter oder Reihenfolge: wieder von oben. Die Rückkehr aus einem Rezept behält die Stelle.
+        val shown = listOf(content.query, content.filter.name, content.sort.name, content.selectedTags.sorted().joinToString("\n")).joinToString("\u0000")
+        var scrolledFor by rememberSaveable { mutableStateOf(shown) }
+        LaunchedEffect(shown) {
+            if (scrolledFor != shown) {
+                scrolledFor = shown
+                listState.scrollToItem(0)
+                gridState.scrollToItem(0)
+            }
+        }
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -206,6 +219,7 @@ fun CollectionScreen(
             val addLabel = stringResource(R.string.add_short)
             ExtendedFloatingActionButton(
                 onClick = { chooseAdd = true },
+                expanded = addExpanded,
                 modifier = Modifier.semantics { contentDescription = addLabel },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text(stringResource(R.string.add_short)) },
@@ -217,43 +231,49 @@ fun CollectionScreen(
                 CollectionUiState.Loading -> CenteredMessage(text = "") { CircularProgressIndicator() }
                 CollectionUiState.Error -> CenteredMessage(text = stringResource(R.string.collection_error))
                 is CollectionUiState.Content -> {
-                    val collectionIsEmpty = current.items.isEmpty() && query.isBlank() && current.filter == CollectionFilter.ALL &&
+                    // Gezählt wird nach dem Stand der Liste, nicht nach dem Suchfeld: Nach „Suche löschen“ blitzt sonst
+                    // „Noch keine Rezepte“ auf, bis die Liste nachkommt.
+                    val collectionIsEmpty = current.items.isEmpty() && current.query.isBlank() && current.filter == CollectionFilter.ALL &&
                         current.selectedTags.isEmpty()
                     if (collectionIsEmpty) {
                         EmptyCollection()
                     } else {
-                        SearchRow(
-                            query = query,
-                            onQueryChange = viewModel::onQueryChange,
-                            grid = grid,
-                            onGridChange = viewModel::onGridChange,
-                            sort = sort,
-                            onSortChange = viewModel::onSortChange,
-                        )
-                        FilterRow(
-                            filter = current.filter,
-                            hasFavorites = current.hasFavorites,
-                            hasDrafts = current.hasDrafts,
-                            tagCounts = current.tagCounts,
-                            selectedTags = current.selectedTags,
-                            onFilterChange = viewModel::onFilterChange,
-                            onToggleTag = viewModel::onToggleTag,
-                        )
-                        backupHint?.takeIf { query.isBlank() }?.let { unsaved ->
-                            BackupHint(
-                                unsaved = unsaved,
-                                onBackup = onOpenSettings,
-                                onHide = { viewModel.hideBackupHint(unsaved) },
-                            )
-                        }
-                        if (current.items.isEmpty()) {
-                            CenteredMessage(text = stringResource(R.string.search_no_results))
-                        } else {
-                            if (grid) {
-                                RecipeGrid(items = current.items, onOpenRecipe = onOpenRecipe, actions = actions)
-                            } else {
-                                RecipeList(items = current.items, onOpenRecipe = onOpenRecipe, actions = actions)
+                        val header = @Composable {
+                            Column {
+                                SearchRow(
+                                    query = query,
+                                    onQueryChange = viewModel::onQueryChange,
+                                    grid = grid,
+                                    onGridChange = viewModel::onGridChange,
+                                    sort = sort,
+                                    onSortChange = viewModel::onSortChange,
+                                )
+                                FilterRow(
+                                    filter = current.filter,
+                                    hasFavorites = current.hasFavorites,
+                                    hasDrafts = current.hasDrafts,
+                                    tagCounts = current.tagCounts,
+                                    selectedTags = current.selectedTags,
+                                    onFilterChange = viewModel::onFilterChange,
+                                    onToggleTag = viewModel::onToggleTag,
+                                )
+                                backupHint?.takeIf { query.isBlank() }?.let { unsaved ->
+                                    BackupHint(
+                                        unsaved = unsaved,
+                                        onBackup = onOpenSettings,
+                                        onHide = { viewModel.hideBackupHint(unsaved) },
+                                    )
+                                }
                             }
+                        }
+                        // Bei großer Schrift oder im Querformat nähme der Kopf den Rezepten den Platz: Dann blättert er mit.
+                        val headerScrolls = isLargeText() || isShortHeight()
+                        if (!headerScrolls) header()
+                        val listHeader = if (headerScrolls) header else null
+                        if (grid) {
+                            RecipeGrid(current.items, gridState, listHeader, onOpenRecipe, actions, onResetSearch = viewModel::resetSearch)
+                        } else {
+                            RecipeList(current.items, listState, listHeader, onOpenRecipe, actions, onResetSearch = viewModel::resetSearch)
                         }
                     }
                 }
@@ -267,7 +287,9 @@ private fun EmptyCollection() {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(Spacing.l),
+            .verticalScroll(rememberScrollState())
+            // Unten bleibt Platz für „Hinzufügen“, damit der Knopf im Querformat und bei großer Schrift keinen Text verdeckt.
+            .padding(start = Spacing.l, end = Spacing.l, top = Spacing.l, bottom = 88.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -291,8 +313,8 @@ private fun EmptyCollection() {
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-}
     }
+}
 
 /**
  * Ruhiger Hinweis zum Sichern (#51): kein Fenster und keine Benachrichtigung. „Sichern“ führt zu den Einstellungen;
@@ -316,7 +338,7 @@ private fun BackupHint(unsaved: Int, onBackup: () -> Unit, onHide: () -> Unit) {
             }
         }
         // Mit großer Schrift bliebe neben den Schaltflächen kaum Platz: Dann stehen sie unter dem Text.
-        if (LocalDensity.current.fontScale >= LARGE_FONT_SCALE) {
+        if (isLargeText()) {
             Column(modifier = Modifier.padding(start = Spacing.m, top = Spacing.s)) {
                 Text(text = text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(end = Spacing.m))
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.align(Alignment.End)) { actions() }
@@ -335,6 +357,3 @@ private fun BackupHint(unsaved: Int, onBackup: () -> Unit, onHide: () -> Unit) {
         }
     }
 }
-
-/** Ab dieser Schriftgröße (Einstellung des Handys) stehen Schaltflächen unter statt neben einem Hinweis. */
-private const val LARGE_FONT_SCALE = 1.5f

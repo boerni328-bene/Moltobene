@@ -126,4 +126,24 @@ class DoughRunPlannerTest {
         // Eine nicht erledigte Phase bleibt unverändert.
         assertEquals(r, DoughRunPlanner.setDoneAt(r, 2, now, now))
     }
+
+    /** Uhrzeiten in UTC: Tag 41 beginnt bei 984 Stunden, Tag 42 bei 1008; gestartet wurde an Tag 41 um 16 Uhr. */
+    @Test
+    fun fertigUhrzeitFindetDenRichtigenTag() {
+        val utc = java.time.ZoneOffset.UTC
+        val midnight = 1008 * hour
+        fun time(run: DoughRun, h: Int, m: Int, now: Long) = DoughRunPlanner.doneTime(run, 0, java.time.LocalTime.of(h, m), now, utc)
+
+        // Um 0:05 Uhr angetippt, um 23:50 Uhr fertig: der Tag davor, auch wenn es inzwischen wieder Nacht ist.
+        val late = run(midnight + 5 * minute)
+        assertEquals(midnight - 10 * minute, time(late, 23, 50, midnight + hour))
+        assertEquals(midnight - 10 * minute, time(late, 23, 50, midnight + 24 * hour))
+        // Am selben Tag früher oder etwas später bleibt der Tag.
+        val evening = run(midnight + 22 * hour)
+        assertEquals(midnight + 8 * hour, time(evening, 8, 0, midnight + 48 * hour))
+        assertEquals(midnight + 22 * hour + 30 * minute, time(evening, 22, 30, midnight + 23 * hour))
+        // Vor dem Start gibt es nur den Tag danach: um 23:50 Uhr angetippt, um 0:10 Uhr fertig.
+        val early = run(midnight - 10 * minute)
+        assertEquals(midnight + 10 * minute, time(early, 0, 10, midnight + hour))
+    }
 }

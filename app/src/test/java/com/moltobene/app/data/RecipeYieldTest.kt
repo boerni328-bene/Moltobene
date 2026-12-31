@@ -28,6 +28,14 @@ class RecipeYieldTest {
     }
 
     @Test
+    fun ungefaehreAngaben() {
+        assertEquals(Servings(4, null), yield("Für ca. 4 Personen"))
+        assertEquals(Servings(12, "Stück"), yield("etwa 12 Stück"))
+        assertEquals(Servings(24, "cookies"), yield("Makes about 24 cookies"))
+        assertEquals(Servings(null, "ca. 1 kg"), yield("ca. 1 kg"))
+    }
+
+    @Test
     fun eigeneEinheit() {
         assertEquals(Servings(12, "Stück"), yield("12 Stück"))
         assertEquals(Servings(1, "Springform (26 cm)"), yield("1 Springform (26 cm)"))

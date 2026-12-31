@@ -80,7 +80,7 @@ internal fun TranslationState.selectedLanguage(original: String): String = when 
  * den Namen der Sprache. Schmal gehalten, damit daneben „MOLTOBENE“, Bearbeiten und ⋮ Platz haben.
  */
 @Composable
-internal fun LanguageSwitch(original: String, selected: String, onSelect: (String) -> Unit) {
+internal fun LanguageSwitch(original: String, selected: String, onSelect: (String) -> Unit, overPhoto: Boolean = false) {
     val languages = (listOf(original) + LanguagePack.targets(original)).sorted()
     Row(
         horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
@@ -101,10 +101,13 @@ internal fun LanguageSwitch(original: String, selected: String, onSelect: (Strin
                     .semantics { contentDescription = description }
                     .widthIn(min = 40.dp)
                     .then(
-                        if (isSelected) {
-                            Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
-                        } else {
-                            Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                        when {
+                            isSelected -> Modifier.background(MaterialTheme.colorScheme.secondaryContainer, shape)
+                            // Über dem Foto auf eigener Fläche, sonst verschwindet die Schrift im Bild.
+                            overPhoto -> Modifier
+                                .background(MaterialTheme.colorScheme.surface.copy(alpha = BAR_GRADIENT_ALPHA), shape)
+                                .border(1.dp, MaterialTheme.colorScheme.outline, shape)
+                            else -> Modifier.border(1.dp, MaterialTheme.colorScheme.outline, shape)
                         },
                     )
                     .padding(horizontal = Spacing.s, vertical = Spacing.xs),

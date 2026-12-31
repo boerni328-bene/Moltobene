@@ -2,9 +2,10 @@ name: Prüflauf
 
 # Prüflauf wie beim Nutzer (#52), nur auf Wunsch („Run workflow“):
 # 1. Android 8 (API 26) mit wenig Arbeitsspeicher, eine Sammlung mit 1.000 Rezepten mit Fotos.
-# 2. Gemessen werden Laden und Suchen, Kaltstart, Blättern (Ruckeln) und Speicher.
-# 3. Danach läuft die Prüf-Fassung (R8, verkleinert wie die veröffentlichte APK) auf demselben Handy: Start und
-#    ein Zufallstest, danach darf im Absturzprotokoll nichts stehen.
+# 2. Laden und Suchen misst ein Test in der Debug-Fassung; danach kommt die Prüf-Fassung (R8, verkleinert wie die
+#    veröffentlichte APK) als Update darüber und behält die Rezepte. An ihr werden Kaltstart, Blättern (Ruckeln) und
+#    Speicher gemessen, denn die Debug-Fassung ist deutlich langsamer als die App der Nutzer.
+# 3. Zum Schluss ein Zufallstest, danach darf im Absturzprotokoll nichts stehen.
 # Grenzwerte sind zunächst nur Warnungen. Baut nur Debug- und Prüf-Fassungen und sieht keine Secrets.
 on:
   workflow_dispatch:
@@ -33,13 +34,13 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Java 17 einrichten
-        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "17"
 
       - name: Gradle einrichten
-        uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
 
       - name: Virtualisierung für den Emulator freigeben
         run: |
@@ -93,6 +94,18 @@ jobs:
           grep -oE '[a-z_]+=[0-9]+' pruef-log.txt | tee -a ergebnis.txt
           grep -q "OK (1 test)" instrument.txt
 
+      - name: Prüf-Fassung über die Debug-Fassung installieren, die Rezepte bleiben
+        run: |
+          APK=$(ls app/build/outputs/apk/pruef/*.apk | head -1)
+          ls -l "$APK"
+          adb install -r -t "$APK"
+          adb logcat -b crash -c || true
+          # Einmal starten, dann wie nach einer Nacht am Ladegerät: Android übersetzt die im Profil genannten Teile vorab.
+          adb shell am start -W -n "$PAKET/.MainActivity" > /dev/null
+          sleep 8
+          adb shell am force-stop "$PAKET"
+          adb shell cmd package compile -m speed-profile -f "$PAKET" | tee -a ergebnis.txt
+
       - name: Kaltstart, Blättern und Speicher messen
         run: |
           echo "--- Kaltstart (ms) mit 1.000 Rezepten" | tee -a ergebnis.txt
@@ -113,14 +126,10 @@ jobs:
           adb shell dumpsys gfxinfo "$PAKET" | grep -E "Total frames rendered|Janky frames|50th percentile|90th percentile|95th percentile|99th percentile" | tee -a ergebnis.txt
           adb shell dumpsys meminfo "$PAKET" | grep -E "TOTAL PSS|TOTAL:" | head -2 | tee -a ergebnis.txt
           adb shell dumpsys meminfo | grep -iE "Total RAM|Free RAM|Lost RAM" | tee -a ergebnis.txt
+          grep -oP 'Total frames rendered: \K\d+' ergebnis.txt | head -1 | sed 's/^/bilder_gezeichnet=/' | tee -a ergebnis.txt
 
-      - name: Prüf-Fassung (wie veröffentlicht, mit R8) starten und Zufallstest
+      - name: Zufallstest mit der Prüf-Fassung (wie veröffentlicht, mit R8)
         run: |
-          adb uninstall "$PAKET" > /dev/null || true
-          APK=$(ls app/build/outputs/apk/pruef/*.apk | head -1)
-          ls -l "$APK"
-          adb install -r "$APK" > /dev/null
-          adb logcat -b crash -c || true
           adb shell am start -W -n "$PAKET/.MainActivity" | tee -a ergebnis.txt
           sleep 5
           adb shell monkey -p "$PAKET" --throttle 250 --pct-syskeys 0 -s 7 -v 400 | tail -5 | tee -a ergebnis.txt
@@ -141,6 +150,7 @@ jobs:
           [ "$(v kaltstart_median_ms)" -gt 4000 ] 2>/dev/null && warn "Kaltstart über 4 s: $(v kaltstart_median_ms) ms"
           [ "$(v liste_laden_ms)" -gt 1500 ] 2>/dev/null && warn "Liste laden über 1,5 s: $(v liste_laden_ms) ms"
           [ "$(v suche_ohne_treffer_ms)" -gt 500 ] 2>/dev/null && warn "Suche über 0,5 s: $(v suche_ohne_treffer_ms) ms"
+          [ "$(v bilder_gezeichnet)" -lt 100 ] 2>/dev/null && warn "Beim Blättern wurden nur $(v bilder_gezeichnet) Bilder gezeichnet – die Messung taugt nicht."
           {
             echo "## Prüflauf (Android 8, ${RAM} MB, 1.000 Rezepte)"
             echo '```'
@@ -150,7 +160,7 @@ jobs:
 
       - name: Ergebnisse speichern
         if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: pruefflauf
           path: |

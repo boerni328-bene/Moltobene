@@ -29,6 +29,7 @@ import com.moltobene.app.ui.basics.BasicsScreen
 import com.moltobene.app.ui.knowhow.KnowHowScreen
 import com.moltobene.app.ui.knowhow.KnowHowViewModel
 import com.moltobene.app.ui.collection.CollectionViewModel
+import com.moltobene.app.ui.components.TagLabels
 import com.moltobene.app.R
 import com.moltobene.app.ui.dough.DoughScreen
 import com.moltobene.app.ui.dough.DoughViewModel
@@ -39,6 +40,7 @@ import com.moltobene.app.ui.home.HomeScreen
 import com.moltobene.app.ui.home.HomeViewModel
 import com.moltobene.app.ui.licenses.LicensesScreen
 import com.moltobene.app.ui.licenses.LicensesViewModel
+import com.moltobene.app.ui.recipe.CookingTimerHost
 import com.moltobene.app.ui.recipe.RecipeScreen
 import com.moltobene.app.ui.recipe.RecipeViewModel
 import com.moltobene.app.ui.settings.SETTINGS_GROUP_DOUGH
@@ -100,15 +102,17 @@ fun MoltobeneNavHost(shared: SharedContent? = null) {
             }
         }
         composable<CollectionRoute> {
+            val appContext = LocalContext.current.applicationContext
+            LaunchedEffect(Unit) { container.cleanUpLater() }
             CollectionScreen(
                 viewModel = viewModel {
                     CollectionViewModel(
                         container.repository,
                         container.photoStore,
-                        container.pendingRecognition,
                         container.preferences,
                         container.translations,
                         container.recipeSharer,
+                        tagLabels = { TagLabels.all(appContext.resources) },
                     )
                 },
                 snackbarHostState = snackbarHostState,
@@ -153,6 +157,7 @@ fun MoltobeneNavHost(shared: SharedContent? = null) {
                 screenOn = screenOn ?: ScreenOn.STAYS_ON,
                 speech = container.speech,
                 voice = container.voice,
+                timers = container.cookingTimers,
                 headsetButtons = speechSettings.headsetButtons,
                 headsetMapping = speechSettings.headsetMapping(),
                 cookingSize = cookingSize,
@@ -254,4 +259,7 @@ fun MoltobeneNavHost(shared: SharedContent? = null) {
     // „Neu in Version …“ einmal nach einem Update, über dem jeweiligen Bildschirm.
     val whatsNew = viewModel { WhatsNewViewModel(container.preferences) }
     if (whatsNew.visible) WhatsNewDialog(onDismiss = whatsNew::dismiss)
+
+    // Ein abgelaufener Timer meldet sich auf jedem Bildschirm.
+    CookingTimerHost(container.cookingTimers)
 }

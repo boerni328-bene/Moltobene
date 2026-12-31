@@ -18,6 +18,8 @@
     <string name="collection_title">Cookbook</string>
     <string name="add_recipe">Add recipe</string>
     <string name="search_placeholder">Search recipes</string>
+    <string name="search_short">Search</string>
+    <string name="search_reset">Reset search</string>
     <string name="search_clear">Clear search</string>
     <string name="search_no_results">No matching recipes found</string>
     <string name="collection_empty_title">No recipes yet</string>
@@ -127,6 +129,8 @@
     <string name="share_error">The recipe could not be shared.</string>
 
     <!-- Texterkennung -->
+    <string name="field_prep_minutes">Prep time (min)</string>
+    <string name="field_total_minutes">Total time (min)</string>
     <string name="import_from_photo">Import from photo</string>
     <string name="share_too_many">At most %1$d pages at a time – the other photos were left out.</string>
     <string name="import_recipe">Import recipe</string>
@@ -249,8 +253,9 @@
     <!-- Neu in Version … (Texte zu WhatsNew.VERSION_NAME) -->
     <string name="whats_new_title">New in version %1$s</string>
     <string-array name="whats_new_items">
-        <item>Schedule as a timeline: each day as a heading, each step one line with time and duration. The current step shows when to continue, with “Done”, “Undo” and “Cancel”.</item>
-        <item>Change the duration of a step in a running dough by typing or with − and +. Tap a finished step to correct when it was done. The recipe stays unchanged.</item>
+        <item>Timers while cooking: When a step mentions a time, one tap starts a timer. The current step shows its ingredients with amounts.</item>
+        <item>Cookbook: Search finds more, for example “cake” in “cheesecake”. New sort order “Quickest first”. Ingredients can be shared as a shopping list.</item>
+        <item>Import: texts from WhatsApp with emojis and asterisks, more web pages, shared text files. Prep time and total time can be entered.</item>
     </string-array>
 
     <!-- Recipe view: times (duration in the device format) -->
@@ -293,12 +298,11 @@
     <string name="discard">Discard</string>
     <string name="keep_editing">Keep editing</string>
     <string name="save_error">The recipe could not be saved.</string>
+    <string name="write_error">The change could not be saved. Check the free storage space and try again.</string>
 
     <!-- Einstellungen -->
     <string name="settings_title">Settings</string>
     <string name="settings_section_about">About</string>
-    <string name="settings_group_expanded">Expanded</string>
-    <string name="settings_group_collapsed">Collapsed</string>
     <string name="settings_quick">Quick</string>
     <string name="settings_quick_screen_on">Keep screen on while cooking</string>
     <string name="settings_quick_headset">Headset buttons while reading aloud</string>
@@ -784,6 +788,7 @@
     <string name="sort_menu">Sort</string>
     <string name="sort_title">Title A–Z</string>
     <string name="sort_recent">Recently added</string>
+    <string name="sort_fastest">Quickest first</string>
     <string name="view_as_grid">Show as grid</string>
     <string name="favorite_label">Favorite</string>
     <string name="favorite_add">Mark as favorite</string>
@@ -838,6 +843,9 @@
     <string name="dough_label_yogurt">Yogurt</string>
     <string name="dough_ingredient_malt">baking malt</string>
     <string name="dough_ingredient_yogurt">yogurt</string>
+    <string name="dough_ingredient_yeast_fresh">fresh yeast</string>
+    <string name="dough_ingredient_yeast_instant">instant yeast</string>
+    <string name="dough_ingredient_yeast_active">active dry yeast</string>
     <string name="dough_label_rye">Rye flour</string>
     <string name="dough_label_whole">Whole wheat flour</string>
     <string name="dough_label_spelt">Spelt flour</string>
@@ -882,6 +890,29 @@
 
     <!-- Cooking bar (#89) -->
     <string name="cook_step_of">Step %1$d of %2$d</string>
+    <plurals name="cook_step_count">
+        <item quantity="one">%d step</item>
+        <item quantity="other">%d steps</item>
+    </plurals>
+
+    <!-- Timer beim Kochen -->
+    <string name="timer_title">Timer</string>
+    <!-- %1$s: Dauer, z. B. “20 min” -->
+    <string name="timer_start">Timer %1$s</string>
+    <string name="timer_running">Timer running</string>
+    <string name="timer_finished">Time is up</string>
+    <string name="timer_step">Step %1$d</string>
+    <!-- %1$s: Schritt oder Rezept, %2$s: Restzeit oder Dauer -->
+    <string name="timer_name_and_time">%1$s · %2$s</string>
+    <string name="timer_hint">Rings only while Moltobene is open. The screen stays on until then.</string>
+    <string name="timer_stop">Stop timer</string>
+    <!-- %1$s: Dauer, z. B. “1 min” -->
+    <string name="timer_extend">+%1$s</string>
+    <string name="timer_limit">No more than %1$d timers at the same time.</string>
+
+    <!-- Zutaten teilen, z. B. für die Einkaufsliste -->
+    <string name="share_ingredients">Share ingredients</string>
+    <string name="share_ingredients_open">Share unchecked ingredients</string>
     <string name="speech_headset_button_play_pause">Play/pause button</string>
     <string name="speech_headset_button_next">Next button</string>
     <string name="speech_headset_button_previous">Previous button</string>
@@ -999,5 +1030,5 @@
     <string name="schedule_change_time">Change time</string>
     <string name="schedule_step_open">Change duration</string>
     <string name="home_planned_title">Planned dough</string>
-    <string name="home_running_title">Running doughs</string>
+    <string name="home_running_title">Running dough</string>
 </resources>

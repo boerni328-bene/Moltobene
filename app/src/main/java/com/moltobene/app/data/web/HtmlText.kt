@@ -16,7 +16,8 @@ internal object HtmlText {
     /** Eine Zeile Text, z. B. ein Titel oder eine Zutat. */
     fun inline(value: String?): String {
         if (value.isNullOrBlank()) return ""
-        val text = if (value.contains('<') || value.contains('&')) Jsoup.parseBodyFragment(value).text() else value
+        var text = if (value.contains('<') || value.contains('&')) Jsoup.parseBodyFragment(value).text() else value
+        if (STILL_ENCODED.containsMatchIn(text)) text = Jsoup.parseBodyFragment(text).text()
         return text.replace(INVISIBLE, "").replace(SPACES, " ").trim()
     }
 
@@ -24,7 +25,9 @@ internal object HtmlText {
     fun lines(value: String?): List<String> {
         if (value.isNullOrBlank()) return emptyList()
         val text = if (value.contains('<') || value.contains('&')) blockText(Jsoup.parseBodyFragment(value).body()) else value
-        return text.lines().map { it.replace(INVISIBLE, "").replace(SPACES, " ").trim() }.filter { it.isNotEmpty() }
+        return text.lines().flatMap { line ->
+            if (STILL_ENCODED.containsMatchIn(line)) blockText(Jsoup.parseBodyFragment(line).body()).lines() else listOf(line)
+        }.map { it.replace(INVISIBLE, "").replace(SPACES, " ").trim() }.filter { it.isNotEmpty() }
     }
 
     /** Der sichtbare Text eines Elements mit seinen Zeilen. */
@@ -47,6 +50,15 @@ internal object HtmlText {
             .replace(BLANK_LINES, "\n\n")
             .trim()
     }
+
+    /**
+     * Manche Seiten verschlüsseln Sonderzeichen doppelt („&amp;frac12;“ statt „½“) oder schreiben HTML als Text
+     * („&lt;p&gt;“): Dann steht nach dem ersten Lesen immer noch HTML da, und es wird genau einmal nachgelesen.
+     */
+    private val STILL_ENCODED = Regex(
+        "&(?:#\\d{1,6}|#x[0-9a-f]{1,6}|[a-z][a-z0-9]{1,20});|</?(?:p|br|div|span|strong|em|b|i|ul|ol|li|a|h[1-6])\\b[^<>]*>",
+        RegexOption.IGNORE_CASE,
+    )
 
     private val SPACES = Regex("[\\s\\u00A0]+")
 

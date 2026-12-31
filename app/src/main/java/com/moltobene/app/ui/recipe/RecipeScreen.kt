@@ -35,12 +35,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -48,8 +51,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
-import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -57,6 +58,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -73,10 +75,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -98,6 +100,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.moltobene.app.R
 import com.moltobene.app.data.Adjustment
@@ -108,7 +111,11 @@ import com.moltobene.app.data.Recipe
 import com.moltobene.app.data.RecipeText
 import com.moltobene.app.data.ScreenOn
 import com.moltobene.app.data.ScreenOnTimer
+import com.moltobene.app.data.cooking.CookingTimers
+import com.moltobene.app.data.cooking.StepIngredients
+import com.moltobene.app.data.cooking.StepTimers
 import com.moltobene.app.data.ocr.TextLanguage
+import com.moltobene.app.data.share.IngredientShareText
 import com.moltobene.app.data.share.PreparedShare
 import com.moltobene.app.data.share.RecipeShareText
 import com.moltobene.app.data.share.ShareLabels
@@ -133,6 +140,7 @@ import com.moltobene.app.ui.components.PageViewer
 import com.moltobene.app.ui.components.RecipePhoto
 import com.moltobene.app.ui.components.RecipePhotoLarge
 import com.moltobene.app.ui.components.TagLabels
+import com.moltobene.app.ui.components.TextTabs
 import com.moltobene.app.ui.components.isLargeText
 import com.moltobene.app.ui.components.DashedDivider
 import com.moltobene.app.ui.components.isShortHeight
@@ -167,6 +175,7 @@ fun RecipeScreen(
     screenOn: ScreenOn,
     speech: SpeechOutput,
     voice: VoiceInput,
+    timers: CookingTimers,
     headsetButtons: Boolean = true,
     headsetMapping: HeadsetMapping = HeadsetMapping(),
     cookingSize: CookingTextSize = CookingTextSize.MEDIUM,
@@ -224,6 +233,15 @@ fun RecipeScreen(
         onPauseOrDispose {}
     }
 
+    if (viewModel.writeFailed) {
+        val errorText = stringResource(R.string.write_error)
+        LaunchedEffect(Unit) {
+            deleting = false
+            snackbarHostState.showSnackbar(errorText)
+            viewModel.writeFailed = false
+        }
+    }
+
     viewModel.shareEvent?.let { event ->
         val chooserTitle = stringResource(R.string.share_recipe)
         val errorText = stringResource(R.string.share_error)
@@ -271,22 +289,29 @@ fun RecipeScreen(
     val barOverPhoto = !deleting && !isWideLayout() && (state as? RecipeUiState.Content)?.let {
         it.photo != null && !translationBarShown(it.recipe, translation)
     } == true
+    // Nur der Wechsel „ganz oben / geblättert“ baut die Leiste neu auf, nicht jede Bewegung.
+    val atTop by remember { derivedStateOf { scrollState.value == 0 } }
     Scaffold(
         // Jede Berührung, auch beim Blättern, startet die Frist für den Bildschirm neu (#68); sie wird nur beobachtet.
         modifier = Modifier.observeTouches(onTouch),
         topBar = {
             // Foto bis unter die Leiste (Rang 9): Solange oben nichts gescrollt ist, ist die Leiste durchsichtig, mit einem
             // einfachen Verlauf in der Farbe des Hintergrunds für die Lesbarkeit; beim Blättern wird sie deckend.
-            val overPhoto = barOverPhoto && scrollState.value == 0
+            val overPhoto = barOverPhoto && atTop
             Box {
                 if (overPhoto) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()
                             .background(
-                                Brush.verticalGradient(
-                                    listOf(MaterialTheme.colorScheme.surface.copy(alpha = BAR_GRADIENT_ALPHA), Color.Transparent),
-                                ),
+                                // Auf Höhe des Schriftzugs noch fast deckend, erst darunter ins Foto auslaufend.
+                                MaterialTheme.colorScheme.surface.let { surface ->
+                                    Brush.verticalGradient(
+                                        0f to surface.copy(alpha = BAR_GRADIENT_ALPHA),
+                                        0.7f to surface.copy(alpha = 0.7f),
+                                        1f to surface.copy(alpha = 0f),
+                                    )
+                                },
                             ),
                     )
                 }
@@ -314,7 +339,7 @@ fun RecipeScreen(
                         }
                     },
                     navigationIcon = {
-                        IconButton(onClick = onBack) {
+                        PhotoBarButton(overPhoto, onClick = onBack) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
@@ -328,13 +353,14 @@ fun RecipeScreen(
                                     original = original,
                                     selected = translation.selectedLanguage(original),
                                     onSelect = { viewModel.showLanguage(it, original) },
+                                    overPhoto = overPhoto,
                                 )
                             }
-                            IconButton(onClick = { onEdit(viewModel.recipeId) }) {
+                            PhotoBarButton(overPhoto, onClick = { onEdit(viewModel.recipeId) }) {
                                 Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.edit_recipe))
                             }
                             Box {
-                                IconButton(onClick = { menuOpen = true }) {
+                                PhotoBarButton(overPhoto, onClick = { menuOpen = true }) {
                                     Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.more_options))
                                 }
                                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -358,7 +384,12 @@ fun RecipeScreen(
                 )
             }
         },
-        snackbarHost = { AppSnackbarHost(snackbarHostState) },
+        snackbarHost = {
+            AppSnackbarHost(
+                snackbarHostState,
+                Modifier.padding(bottom = with(LocalDensity.current) { cookingBarHolder.bottomHeight.toDp() }),
+            )
+        },
     ) { padding ->
         val current = state
         when {
@@ -397,6 +428,7 @@ fun RecipeScreen(
                 ),
                 speech = speech,
                 voice = voice,
+                timers = timers,
                 headsetButtons = headsetButtons,
                 headsetMapping = headsetMapping,
                 snackbarHostState = snackbarHostState,
@@ -437,7 +469,22 @@ fun RecipeScreen(
     }
 }
 
-/** Texte für den geteilten Rezepttext, in der Sprache der Oberfläche. */
+/** Symbol in der oberen Leiste; über dem Foto auf einer eigenen Fläche, damit es auf hellen und dunklen Fotos lesbar ist. */
+@Composable
+private fun PhotoBarButton(overPhoto: Boolean, onClick: () -> Unit, icon: @Composable () -> Unit) {
+    if (overPhoto) {
+        FilledTonalIconButton(
+            onClick = onClick,
+            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = BAR_GRADIENT_ALPHA),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ),
+        ) { icon() }
+    } else {
+        IconButton(onClick = onClick) { icon() }
+    }
+}
+
 /** Öffnet die Einstellungen der Sprachausgabe des Handys, sonst die allgemeinen Einstellungen. */
 internal fun openSpeechSettings(context: Context) {
     val intents = listOf(Intent("com.android.settings.TTS_SETTINGS"), Intent(android.provider.Settings.ACTION_SETTINGS))
@@ -453,6 +500,7 @@ internal fun openSpeechSettings(context: Context) {
     }
 }
 
+/** Texte für den geteilten Rezepttext, in der Sprache der Oberfläche. */
 internal fun shareLabels(resources: Resources) = ShareLabels(
     untitled = resources.getString(R.string.untitled_recipe),
     ingredients = resources.getString(R.string.ingredients),
@@ -557,6 +605,7 @@ internal fun RecipeContent(
     runs: List<DoughRun>,
     speech: SpeechOutput,
     voice: VoiceInput,
+    timers: CookingTimers,
     headsetButtons: Boolean,
     headsetMapping: HeadsetMapping,
     snackbarHostState: SnackbarHostState,
@@ -611,9 +660,28 @@ internal fun RecipeContent(
         }
     }
 
+    // Timer beim Kochen: Die Zeiten stehen im Original, gezählt wird für die ganze App.
+    val allTimers by timers.timers.collectAsStateWithLifecycle()
+    val runningTimers = allTimers.filterNot { it.finished }
+    var openTimer by rememberSaveable { mutableStateOf<Long?>(null) }
+    val stepDurations = remember(recipe.steps) { recipe.steps.map { StepTimers.find(it) } }
+    runningTimers.firstOrNull { it.id == openTimer }?.let { TimerDialog(it, timers, onClose = { openTimer = null }) }
+
     // Vorlesen und Kochleiste (#79): gelesen wird, was angezeigt wird, in der Sprache des angezeigten Textes.
     val stepTexts = translated?.steps?.takeIf { it.size == recipe.steps.size } ?: recipe.steps
     val currentIndex = recipe.steps.indices.firstOrNull { RecipeViewModel.progressKey(it, recipe.steps[it]) == cooking.currentStep }
+    // Welche Zutaten der aktuelle Schritt nennt; auf dem Tablet stehen alle Zutaten daneben.
+    val wide = isWideLayout()
+    val ingredientItems = remember(recipe.ingredients, recipeLanguage) {
+        recipe.ingredients.mapIndexedNotNull { index, ingredient ->
+            if (ingredient.isHeading) return@mapIndexedNotNull null
+            val name = AmountScaling.splitAmount(AmountScaling.scale(ingredient.text, 1.0, recipeLanguage)).second
+            StepIngredients.Item(index, name.joinToString("") { it.text })
+        }
+    }
+    val stepIngredients = remember(currentIndex, recipe.steps, ingredientItems, wide) {
+        if (currentIndex == null || wide) emptyList() else StepIngredients.match(recipe.steps[currentIndex], ingredientItems, recipeLanguage.take(2))
+    }
     val speechLanguage = (translated?.language ?: shownLanguage ?: recipeLanguage).take(2)
     val speechState by speech.state.collectAsStateWithLifecycle()
     val speaking = speechState is SpeechState.Speaking
@@ -630,6 +698,7 @@ internal fun RecipeContent(
         if ((speechState as? SpeechState.Speaking)?.usedFallback == true) barMessage = fallbackMessage
     }
     val lastStepMessage = stringResource(R.string.cook_last_step)
+    val timerLimit = stringResource(R.string.timer_limit, CookingTimers.MAX_TIMERS)
     fun readStep(index: Int) {
         val sentences = SpokenText.sentences(stepTexts[index], speechLanguage)
         speech.speak(speechLanguage, listOf(SpokenText.stepLabel(speechLanguage, index + 1)) + sentences)
@@ -748,7 +817,6 @@ internal fun RecipeContent(
     // Pfeiltasten (Tablet mit Tastatur, Chromebook): Auf/Ab blättern, Links/Rechts wechseln den Reiter.
     val keyFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { keyFocus.requestFocus() } }
-    val wide = isWideLayout()
     var adjusting by rememberSaveable { mutableStateOf(false) }
     val videoLink = RecipeShareText.videoLink(recipe)
     val shownTabs = buildList {
@@ -789,26 +857,20 @@ internal fun RecipeContent(
     }
 
     val tabRow: @Composable () -> Unit = {
-        ScrollableTabRow(selectedTabIndex = shownTabs.indexOf(tab), edgePadding = 0.dp, containerColor = Color.Transparent) {
-            shownTabs.forEach { key ->
-                Tab(
-                    selected = key == tab,
-                    onClick = { tabKey = key },
-                    text = {
-                        Text(
-                            stringResource(
-                                when (key) {
-                                    TAB_INGREDIENTS -> R.string.ingredients
-                                    TAB_STEPS -> R.string.instructions
-                                    TAB_SOURCE -> R.string.source
-                                    else -> R.string.notes
-                                },
-                            ),
-                        )
+        TextTabs(
+            labels = shownTabs.map { key ->
+                stringResource(
+                    when (key) {
+                        TAB_INGREDIENTS -> R.string.ingredients
+                        TAB_STEPS -> R.string.instructions
+                        TAB_SOURCE -> R.string.source
+                        else -> R.string.notes
                     },
                 )
-            }
-        }
+            },
+            selected = shownTabs.indexOf(tab),
+            onSelect = { tabKey = shownTabs[it] },
+        )
     }
     val headerContent: @Composable () -> Unit = {
         if (recipe.isDraft) DraftLabel()
@@ -935,24 +997,67 @@ internal fun RecipeContent(
         }
     }
             }
+        // Für die Einkaufsliste: die noch offenen Zutaten in der angezeigten Menge.
+        val someChecked = cooking.checked.isNotEmpty()
+        val chooserTitle = stringResource(R.string.share_ingredients)
+        val shareError = stringResource(R.string.share_error)
+        val shareTitle = title.ifBlank { stringResource(R.string.untitled_recipe) }
+        TextButton(
+            onClick = {
+                val text = IngredientShareText.create(
+                    shareTitle,
+                    recipe.ingredients.mapIndexed { index, ingredient ->
+                        IngredientShareText.Line(
+                            text = if (ingredient.isHeading) texts[index] else lines[index].joinToString("") { it.text },
+                            isHeading = ingredient.isHeading,
+                            checked = RecipeViewModel.progressKey(index, ingredient.text) in cooking.checked,
+                        )
+                    },
+                )
+                if (!openShareMenu(context, PreparedShare("text/plain", shareTitle, text, null), chooserTitle)) {
+                    voiceScope.launch { snackbarHostState.showSnackbar(shareError) }
+                }
+            },
+        ) {
+            Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.size(Spacing.s))
+            Text(stringResource(if (someChecked) R.string.share_ingredients_open else R.string.share_ingredients))
+        }
     }
     val stepsContent: @Composable () -> Unit = {
-        val steps = translated?.steps?.takeIf { it.size == recipe.steps.size } ?: recipe.steps
         recipe.steps.forEachIndexed { index, step ->
+            val durations = stepDurations[index]
+            val needed = if (index == currentIndex) stepIngredients else emptyList()
             StepRow(
                 number = index + 1,
-                text = localized(steps[index], textLocale),
-                current = cooking.currentStep == RecipeViewModel.progressKey(index, step),
+                text = localized(stepTexts[index], textLocale),
+                current = index == currentIndex,
                 barInset = barInset,
                 onClick = { cooking.onToggleStep(index, step) },
+                extras = if (durations.isEmpty() && needed.isEmpty()) null else {
+                    {
+                        if (needed.isNotEmpty()) StepIngredientLines(needed.map { lines[it] }, textLocale)
+                        if (durations.isNotEmpty()) {
+                            StepTimerButtons(
+                                durations = durations,
+                                running = runningTimers.filter { it.recipeId == recipe.id && it.step == index + 1 },
+                                timers = timers,
+                                onStart = { seconds ->
+                                    if (allTimers.size >= CookingTimers.MAX_TIMERS) barMessage = timerLimit else timers.start(recipe.id, title, index + 1, seconds)
+                                },
+                                onOpen = { openTimer = it.id },
+                            )
+                        }
+                    }
+                },
             )
         }
     }
     val otherContent: @Composable () -> Unit = {
         if (tab == TAB_NOTES) NotesSection(notes = recipe.notes, onSave = onSaveNotes)
 
+        // Ohne eigene Überschrift: Der Reiter heißt schon „Quelle“.
         if (tab == TAB_SOURCE) recipe.source?.let { source ->
-            SectionTitle(stringResource(R.string.source))
             val url = source.url
             if (url != null && RecipeText.isWebLink(url)) {
                 SourceLink(url = url, snackbarHostState = snackbarHostState)
@@ -1104,13 +1209,25 @@ internal fun RecipeContent(
                 if (speaking) speech.stop() else startReading()
             },
             onNext = { move(cooking.onNextStep()) },
+            timers = if (runningTimers.isEmpty()) null else {
+                { RunningTimers(runningTimers, recipe.id, timers, onOpen = { openTimer = it.id }) }
+            },
         )
         // Handy quer (niedriges Fenster): Die Kochleiste steht oben in der Leiste neben dem Namen der App und lässt
         // Zutaten und Zubereitung mehr Platz. Bei großer Schrift bleibt sie unten, dort ist mehr Raum für die Texte.
         val inTopBar = hasBar && topBarHolder != null && isShortHeight() && !isLargeText()
-        SideEffect { topBarHolder?.data = if (inTopBar) data else null }
-        DisposableEffect(topBarHolder) { onDispose { topBarHolder?.data = null } }
-        if (hasBar && !inTopBar) CookingBar(data)
+        val atBottom = hasBar && !inTopBar
+        SideEffect {
+            topBarHolder?.data = if (inTopBar) data else null
+            if (!atBottom) topBarHolder?.bottomHeight = 0
+        }
+        DisposableEffect(topBarHolder) {
+            onDispose {
+                topBarHolder?.data = null
+                topBarHolder?.bottomHeight = 0
+            }
+        }
+        if (atBottom) Box(modifier = Modifier.onSizeChanged { topBarHolder?.bottomHeight = it.height }) { CookingBar(data) }
     }
 }
 
