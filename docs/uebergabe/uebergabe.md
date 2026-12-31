@@ -31,6 +31,7 @@ Moltobene: Android-App (Kotlin, Compose, `com.moltobene.app`, ab Android 8), die
 - Entwürfe 10C (Gehzeiten): https://claude.ai/artifact/RAw2psMZkncGoKijB3sHSq (privat).
 
 ## Offen / zurückgestellt
+- README am 31.12.2026 auf 0.79.0 gebracht. Außerhalb des README noch offen: `.github/scripts/release-text.sh` hat den alten englischen Kernsatz und „collection“; der Datenschutztext der App nennt beim Laden der Pakete die eingestellte Sprache nicht (sie wird mitgeschickt).
 - Schrift 200 %: mit 0.79.0 durchgesehen und verbessert; übrig ist nur der Kalender von Android (Wochentage berühren die erste Zeile).
 - YouTube-Link: Feld „Video“ gibt es; Inhaber nennt bei Bedarf ein Rezept, bei dem er fehlt.
 - Wiederherstellen mit Auswahl (ersetzen, ergänzen, Doppelte bestätigen): eigenes Vorhaben.
@@ -43,7 +44,7 @@ Moltobene: Android-App (Kotlin, Compose, `com.moltobene.app`, ab Android 8), die
 2. Teigwissen-Artikel und Erklärtexte im Teigrechner gegenlesen lassen (oder „ohne Gewähr“).
 3. Store-Auftritt (#73): eigene Gerichte-Fotos, Texte, Spendenlink nur im Store-Eintrag; Marke „Molto Bene“ vorher prüfen.
 4. `/pruefrunde` vor 1.0 (automatisch laut `CLAUDE.md`); Issues erst nach Freigabe.
-Offene Issues: #16 (prüfen ob erledigt), #47, #52, #57, #59, #62, #71, #73–#78.
+Offene Issues: #16 (geprüft: „Nach neuer Version suchen“ ist noch nicht gebaut, obwohl die Vision es nennt), #47, #52, #57, #59, #62, #71, #73–#78.
 
 ## Arbeitsweise (bewährt)
 - Ein Zweig je Aufgabe, bauen mit „Run workflow“ auf dem Zweig, auf grün warten, **Bildschirmfotos ansehen**, dann als Squash auf `main` (bei Konflikten durch alte Squash-Basis: Baum des Zweigs übernehmen, wenn `main` sein Vorgänger-Inhalt ist). Ein Build dauert ca. 25 Minuten.
