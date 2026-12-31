@@ -4,26 +4,46 @@
 
 _Moltobene sammelt Kochrezepte aus allen Quellen an einem Ort, lokal gespeichert, ohne Cloud._
 
-Kostenlos, ohne Werbung, ohne Konto und ohne Tracking. Ins Internet geht die App nur auf Wunsch: wenn ein Rezept aus einem Link übernommen oder das Sprachpaket für die Übersetzung heruntergeladen wird. Dafür braucht sie als einzige Berechtigung den Internetzugang.
+Kostenlos, ohne Werbung, ohne Konto und ohne Tracking. Ins Internet geht die App nur auf Wunsch: wenn ein Rezept aus einem Link übernommen oder das Sprachpaket für die Übersetzung bzw. das Erkennungspaket für die Spracheingabe heruntergeladen wird. Die App hat nur zwei Berechtigungen: den Internetzugang dafür und das Mikrofon für die Spracheingabe und das Einsprechen von Rezepten. Das Mikrofon wird erst beim ersten Antippen abgefragt.
 
 > **Hinweis zu Version 0.14.0:** Sie enthielt unbemerkt einen Baustein von Microsoft, der nach jeder Texterkennung Nutzungsdaten an Microsoft gesendet hat (in einer Prüfung nachgewiesen, [#49](https://github.com/boerni328-bene/Moltobene/issues/49)), und dafür die Internet-Berechtigung. Ab Version 0.14.1 ist dieser Baustein entfernt; jede neue Version wird beim Bauen darauf geprüft. Bitte auf die neueste Version aktualisieren.
 
 ## Was die App kann
 
-- Rezepte hinzufügen und bearbeiten: Titel, Foto, Portionen, Zutaten, Zubereitung, Quelle und eigene Notizen
-- Rezepte aus Internetseiten übernehmen: Link einfügen oder die Seite aus dem Browser an Moltobene teilen. Titel, Zutaten, Zubereitung, Portionen, Zeiten und Foto kommen ins Rezept, die Quelle bleibt erhalten.
-- Rezepte aus YouTube-Videos übernehmen (bestmöglicher Versuch): Die App liest das Rezept aus der Videobeschreibung. Ihre Links stehen zur Auswahl, so lässt sich das ganze Rezept auf Wunsch von einer Internetseite übernehmen. Der Link zum Video bleibt getrennt von der Quelle unter „Video“ gespeichert.
-- Rezeptdateien übernehmen: Dateien, die jemand aus Moltobene geteilt hat, oder Rezepte im offenen Standard schema.org direkt aus WhatsApp, E-Mail oder dem Dateimanager öffnen – ohne Internet, mit Foto
-- Rezepte aus Fotos übernehmen: Die Texterkennung liest Titel, Zutaten und Zubereitung aus Fotos von Kochbuch, Zettel oder Bildschirmfoto, auch über mehrere Seiten (Deutsch, Englisch, Italienisch, Französisch, Spanisch)
-- Rezepte aus Text übernehmen: eingefügt aus Nachrichten, E-Mails oder Notizen oder per „Teilen mit…“ aus anderen Apps; Titel, Zutaten und Zubereitung werden automatisch eingeordnet
-- Die Sammlung durchsuchen, mit Vorschaubildern
-- Mit dem Rezept kochen: Der Bildschirm bleibt an, Zutaten lassen sich abhaken, der aktuelle Schritt markieren und die Portionen umrechnen
-- Rezepte übersetzen (Deutsch ↔ Englisch): direkt auf dem Gerät und ohne Internet, nachdem einmal das Sprachpaket heruntergeladen wurde (etwa 172 MB). Das Original bleibt erhalten, Abhaken und Portionen umrechnen gehen auch in der Übersetzung.
-- Einzelne Rezepte teilen: als gut lesbaren Text mit Foto oder als Rezeptdatei im offenen Standard schema.org. Eigene Notizen bleiben dabei privat.
-- Die ganze Sammlung inklusive Fotos als Datei sichern und wiederherstellen, z. B. für den Umzug auf ein neues Gerät
-- Darstellung wählen: hell, dunkel oder wie das Gerät, in fünf ruhigen Farbwelten (Schiefer, Kobalt, Salbei, Terrakotta, Safran)
+### Rezepte sammeln
 
-Geplant sind unter anderem Schlagwörter und Favoriten.
+- Selbst eintippen und bearbeiten: Titel, Foto, Portionen, Zeiten, Zutaten, Zubereitung, Quelle, Schlagwörter und eigene Notizen
+- Aus Internetseiten übernehmen: Link einfügen oder die Seite aus dem Browser an Moltobene teilen. Titel, Zutaten, Zubereitung, Portionen, Zeiten und Foto kommen ins Rezept, die Quelle bleibt erhalten.
+- Aus YouTube-Videos übernehmen (bestmöglicher Versuch): Die App liest das Rezept aus der Videobeschreibung. Ihre Links stehen zur Auswahl, so lässt sich das ganze Rezept auf Wunsch von einer Internetseite übernehmen. Der Link zum Video bleibt getrennt von der Quelle unter „Video“ gespeichert.
+- Aus Fotos übernehmen: Die Texterkennung liest Titel, Zutaten und Zubereitung aus Fotos von Kochbuch, Zettel oder Bildschirmfoto, auch über mehrere Seiten (Deutsch, Englisch, Italienisch, Französisch, Spanisch). Die Originalseiten lassen sich beim Rezept behalten.
+- Aus Text übernehmen: eingefügt aus Nachrichten, E-Mails oder Notizen oder per „Teilen mit…“ aus anderen Apps, auch als Textdatei
+- Aus Datei übernehmen: Rezeptdateien aus Moltobene oder im offenen Standard schema.org, direkt aus WhatsApp, E-Mail oder dem Dateimanager, ohne Internet
+- Aus Sprache (Beta, nur Deutsch): ein Rezept einsprechen („Aufnehmen“) oder aus einer Audiodatei auf dem Gerät übernehmen, z. B. aus einer Sprachnachricht
+- Grundrezepte zum Übernehmen, z. B. Tomaten- und Béchamelsauce
+
+Was aus Internetseiten, Fotos, Texten, Dateien oder Sprache kommt, wird zuerst ein Entwurf, der sich prüfen und bearbeiten lässt.
+
+### Finden und kochen
+
+- Kochbuch durchsuchen (auch mitten im Wort), sortieren, nach Schlagwörtern filtern und Favoriten merken
+- Mit dem Rezept kochen: Der Bildschirm bleibt an (einstellbar), Zutaten lassen sich abhaken und der aktuelle Schritt markieren; darunter stehen die Zutaten, die der Schritt nennt
+- Mengen umrechnen: nach Portionen, nach einer Zutat oder für eine andere Backform
+- Timer aus den Zeitangaben eines Schritts; sie klingeln nur, solange die App geöffnet ist
+- Vorlesen mit Stimmen, die ohne Internet funktionieren, auch über Kopfhörertasten steuerbar
+- Spracheingabe (Beta, nur Deutsch): nach Antippen des Mikrofon-Knopfes „Weiter“, „Zurück“, „Wiederholen“ oder „Stopp“
+
+### Teig
+
+- Teigrechner für Pizza, Brot, Pasta und Kuchen; das Ergebnis wird ein Rezept
+- Zeitplan für Pizza- und Brotteig: vom Backtermin zurückgerechnet, mit Anzeige des laufenden Teigs (ohne Wecker oder Benachrichtigung)
+- Teigwissen: Artikel zu Mehl, Getreide, Backkraft und Hefe
+
+### Übersetzen, teilen und sichern
+
+- Rezepte übersetzen (Deutsch ↔ Englisch): direkt auf dem Gerät und ohne Internet, nachdem einmal das Sprachpaket heruntergeladen wurde (etwa 172 MB). Das Original bleibt erhalten, Abhaken und Portionen umrechnen gehen auch in der Übersetzung.
+- Einzelne Rezepte teilen: als gut lesbaren Text mit Foto oder als Rezeptdatei im offenen Standard schema.org. Eigene Notizen bleiben dabei privat. Die Zutaten lassen sich auch allein als Liste teilen.
+- Das ganze Kochbuch inklusive Fotos als Datei sichern und wiederherstellen, z. B. für den Umzug auf ein neues Gerät
+- Darstellung wählen: hell, dunkel oder wie das Gerät, in fünf ruhigen Farbwelten (Schiefer, Kobalt, Salbei, Terrakotta, Safran); auch für Tablets
 
 ## Installation
 
@@ -61,12 +81,16 @@ Moltobene wird nicht über den Play Store verteilt. Ob eine APK wirklich aus die
 
 ## Datenschutz
 
-- Rezepte und Fotos liegen nur auf dem Gerät. Keine Cloud, kein Konto, keine Weitergabe an Dritte.
-- Die automatische Android-Cloud-Sicherung ist abgeschaltet. Gesichert wird über die eigene Sicherungsdatei.
+- Rezepte, Fotos und Notizen liegen nur auf dem Gerät. Keine Cloud, kein Konto, keine Weitergabe an Dritte. Inhalte verlassen das Gerät nur, wenn sie selbst geteilt oder gesichert werden.
+- Die automatische Android-Cloud-Sicherung ist abgeschaltet. Gesichert wird über die eigene Sicherungsdatei; sie ist nicht verschlüsselt.
 - Fotos werden verkleinert und ohne Aufnahmeort gespeichert und geteilt.
 - Die Texterkennung ([PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) mit [ONNX Runtime](https://onnxruntime.ai), beides quelloffen) ist fest eingebaut und läuft nur auf dem Gerät, ohne Internet und ohne Google-Dienste.
-- Ins Internet geht die App nur auf Wunsch, bei „Aus Link übernehmen“ und beim Herunterladen des Sprachpakets. Bei „Aus Link übernehmen“ wird genau diese eine Seite geladen und, falls vorhanden, ihr Foto. Die Seite erfährt dabei – wie bei jedem Browser – die IP-Adresse des Geräts, die Uhrzeit und die eingestellte Sprache. Die Verbindung ist immer verschlüsselt, Cookies werden nicht gespeichert, Angaben zum Gerät werden nicht mitgeschickt. Dieselbe kurze Datenschutzerklärung steht in der App unter Einstellungen → Info → „Datenschutz“.
-- Das Sprachpaket für die Übersetzung kommt von dieser Projektseite auf GitHub; GitHub erfährt dabei die IP-Adresse des Geräts und die Uhrzeit. Rezepte werden nie gesendet: Übersetzt wird vollständig auf dem Gerät, mit den quelloffenen Modellen [OPUS-MT](https://huggingface.co/Helsinki-NLP) der Universität Helsinki (CC BY 4.0).
+- Das Mikrofon wird nur für die Spracheingabe beim Kochen und zum Einsprechen eines Rezepts gebraucht und erst beim ersten Antippen abgefragt. Es hört nur zu, solange der Knopf an ist (beim Einsprechen bis „Fertig“) und der Bildschirm an ist. Die Sprache wird vollständig auf dem Gerät erkannt ([Vosk](https://alphacephei.com/vosk/), quelloffen); Ton wird weder gespeichert noch gesendet, vom Einsprechen bleibt nur der erkannte Text. Audiodateien, die für „Aus Audio übernehmen“ gewählt werden, bleiben unverändert und werden nicht kopiert.
+- Ins Internet geht die App nur auf Wunsch: bei „Aus Link übernehmen“ und beim Herunterladen des Sprachpakets oder des Erkennungspakets. Nach neuen Versionen sucht sie nicht selbst.
+- Bei „Aus Link übernehmen“ wird genau diese eine Seite geladen und, falls vorhanden, ihr Foto. Die Seite (und der Server, von dem das Foto kommt) erfährt dabei – wie bei jedem Browser – die IP-Adresse des Geräts, die Uhrzeit und die eingestellte Sprache. Die Verbindung ist immer verschlüsselt, Cookies werden nicht gespeichert, Angaben zum Gerät werden nicht mitgeschickt.
+- Sprachpaket (Übersetzung) und Erkennungspaket (Spracheingabe) kommen von dieser Projektseite auf GitHub; GitHub erfährt dabei die IP-Adresse des Geräts, die Uhrzeit und die eingestellte Sprache. Rezepte werden nie gesendet: Übersetzt wird vollständig auf dem Gerät, mit den quelloffenen Modellen [OPUS-MT](https://huggingface.co/Helsinki-NLP) der Universität Helsinki (CC BY 4.0).
+
+Eine kurze Datenschutzerklärung steht auch in der App unter Einstellungen → Info → „Datenschutz“.
 
 ## Lizenz
 
@@ -79,6 +103,14 @@ Moltobene steht unter der [GNU General Public License v3.0](LICENSE) (GPL-3.0): 
 
 ## English
 
-_Moltobene collects recipes from every source in one place, stored only on the phone itself._
+_Moltobene collects recipes from every source in one place, stored locally, without a cloud._
 
-Free, no ads, no account, no tracking. The app only goes online on request: when a recipe is imported from a link or the language pack for translation is downloaded. The internet permission is the only one it needs. Note: version 0.14.0 unintentionally contained a Microsoft component that sent usage data to Microsoft after each text recognition (verified in a test, [#49](https://github.com/boerni328-bene/Moltobene/issues/49)), along with the internet permission. The component was removed in 0.14.1, and every build is now checked for it; please update to the latest version. The app is available in English and German. To install, download `moltobene-<version>.apk` from [Releases](https://github.com/boerni328-bene/Moltobene/releases/latest) and open it on an Android 8.0+ phone. Starting in January 2027, Google is gradually rolling out a check worldwide: apps from developers who are not registered with Google can then only be installed or updated after a one-time approval with a 24-hour wait (Settings → System → Developer options, see [Google’s help page](https://support.google.com/android/answer/17588095?hl=en)). Moltobene is not registered yet. The signing certificate fingerprint and checksums are listed above under “Echtheit prüfen”. Moltobene is licensed under the [GNU General Public License v3.0](LICENSE); the licenses of the included components are listed in the app under Settings → About → “Open-source licenses”.
+Free, no ads, no account, no tracking. The app is available in English and German.
+
+Recipes can be typed in or imported from web pages, YouTube descriptions (best effort), photos, text, recipe files and speech. The cookbook can be searched, tagged and marked with favorites. While cooking: check off ingredients, adjust amounts, run timers, have steps read aloud and use voice commands. There is also a dough calculator for pizza, bread, pasta and cake (with a schedule for pizza and bread), on-device translation between German and English, sharing of single recipes, and backup of the whole cookbook. Voice features (voice commands, recording a recipe, import from audio) are in beta and understand German only.
+
+The app only goes online on request: when a recipe is imported from a link, or when the language pack for translation or the recognition pack for voice input is downloaded. It has two permissions: internet access and the microphone. The microphone is requested on first tap and used only for voice input while cooking and for recording a recipe; speech is recognized on the device, and no audio is stored or sent.
+
+Note: version 0.14.0 unintentionally contained a Microsoft component that sent usage data to Microsoft after each text recognition (verified in a test, [#49](https://github.com/boerni328-bene/Moltobene/issues/49)), along with the internet permission. The component was removed in 0.14.1, and every build is now checked for it; please update to the latest version.
+
+To install, download `moltobene-<version>.apk` from [Releases](https://github.com/boerni328-bene/Moltobene/releases/latest) and open it on a device with Android 8.0 or newer. Starting in January 2027, Google is gradually rolling out a check worldwide: apps from developers who are not registered with Google can then only be installed or updated after a one-time approval with a 24-hour wait (Settings → System → Developer options, see [Google’s help page](https://support.google.com/android/answer/17588095?hl=en)). Moltobene is not registered yet. The signing certificate fingerprint and checksums are listed above under “Echtheit prüfen”. Moltobene is licensed under the [GNU General Public License v3.0](LICENSE); the licenses of the included components are listed in the app under Settings → About → “Open-source licenses”.
