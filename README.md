@@ -32,7 +32,20 @@ Geplant sind unter anderem Schlagwörter und Favoriten.
 
 Voraussetzung ist Android 8.0 oder neuer.
 
-**Updates** werden genauso installiert, die Sammlung bleibt dabei erhalten. Eine Sicherung vorher (Einstellungen → Sammlung sichern) schadet trotzdem nie.
+**Updates** werden genauso installiert, das Kochbuch bleibt dabei erhalten. Eine Sicherung vorher (Einstellungen → Kochbuch sichern) schadet trotzdem nie.
+
+### Wenn Android die Installation ablehnt (ab 2027)
+
+Google führt ab Januar 2027 schrittweise weltweit eine Prüfung ein: Apps, deren Entwickler nicht bei Google registriert sind, lassen sich dann nur noch nach einer einmaligen Freigabe installieren und aktualisieren. Das gilt auch für Dateien von GitHub. Moltobene ist noch nicht registriert (Stand 31.12.2026). Einen genauen Termin für Europa nennt Google nicht; solange Android nichts meldet, ist nichts zu tun.
+
+Die Freigabe dauert einmalig 24 Stunden. Die Namen der Menüs können je nach Hersteller abweichen:
+
+1. Entwickleroptionen einschalten: Einstellungen → Über das Telefon → siebenmal auf „Build-Nummer“ tippen.
+2. Einstellungen → System → Entwickleroptionen → „Apps von nicht bestätigten Entwicklern zulassen“ einschalten und der Anleitung folgen. Das Gerät wird dabei neu gestartet.
+3. Nach 24 Stunden dort bestätigen und wählen, ob die Freigabe sieben Tage oder unbegrenzt gilt.
+4. Die APK öffnen und bei der Warnung „Trotzdem installieren“ wählen.
+
+Die Freigabe gilt für alle nicht registrierten Entwickler, nicht nur für Moltobene. Deshalb nur Dateien aus vertrauenswürdiger Quelle installieren und im Zweifel die [Echtheit prüfen](#echtheit-prüfen). Ist die Freigabe abgelaufen, lassen sich auch Updates erst nach einer neuen Freigabe installieren. Einzelheiten stehen in der [Hilfe von Google](https://support.google.com/android/answer/17588095?hl=de).
 
 ## Echtheit prüfen
 
@@ -68,4 +81,4 @@ Moltobene steht unter der [GNU General Public License v3.0](LICENSE) (GPL-3.0): 
 
 _Moltobene collects recipes from every source in one place, stored only on the phone itself._
 
-Free, no ads, no account, no tracking. The app only goes online on request: when a recipe is imported from a link or the language pack for translation is downloaded. The internet permission is the only one it needs. Note: version 0.14.0 unintentionally contained a Microsoft component that sent usage data to Microsoft after each text recognition (verified in a test, [#49](https://github.com/boerni328-bene/Moltobene/issues/49)), along with the internet permission. The component was removed in 0.14.1, and every build is now checked for it; please update to the latest version. The app is available in English and German. To install, download `moltobene-<version>.apk` from [Releases](https://github.com/boerni328-bene/Moltobene/releases/latest) and open it on an Android 8.0+ phone. The signing certificate fingerprint and checksums are listed above under “Echtheit prüfen”. Moltobene is licensed under the [GNU General Public License v3.0](LICENSE); the licenses of the included components are listed in the app under Settings → About → “Open-source licenses”.
+Free, no ads, no account, no tracking. The app only goes online on request: when a recipe is imported from a link or the language pack for translation is downloaded. The internet permission is the only one it needs. Note: version 0.14.0 unintentionally contained a Microsoft component that sent usage data to Microsoft after each text recognition (verified in a test, [#49](https://github.com/boerni328-bene/Moltobene/issues/49)), along with the internet permission. The component was removed in 0.14.1, and every build is now checked for it; please update to the latest version. The app is available in English and German. To install, download `moltobene-<version>.apk` from [Releases](https://github.com/boerni328-bene/Moltobene/releases/latest) and open it on an Android 8.0+ phone. Starting in January 2027, Google is gradually rolling out a check worldwide: apps from developers who are not registered with Google can then only be installed or updated after a one-time approval with a 24-hour wait (Settings → System → Developer options, see [Google’s help page](https://support.google.com/android/answer/17588095?hl=en)). Moltobene is not registered yet. The signing certificate fingerprint and checksums are listed above under “Echtheit prüfen”. Moltobene is licensed under the [GNU General Public License v3.0](LICENSE); the licenses of the included components are listed in the app under Settings → About → “Open-source licenses”.

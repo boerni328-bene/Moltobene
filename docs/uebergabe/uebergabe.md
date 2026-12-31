@@ -15,7 +15,7 @@ Moltobene: Android-App (Kotlin, Compose, `com.moltobene.app`, ab Android 8), die
 - **Bausteine** auf aktuellem Stand (Gradle 9.9.3, Kotlin 2.4.21, Compose 2026.11.01, compileSdk 37.1); Sicherheitslücke im Bauwerkzeug (Dependabot #11, bouncycastle) behoben. **`onnxruntime` bleibt absichtlich bei 1.30.0**: Ab 1.31 ist im Baustein Telemetrie von Microsoft voreingestellt an (Kommentar in `gradle/libs.versions.toml`). Die Dependabot-Vorschläge 95 und 97 sind damit auf `main` (außer onnxruntime); schließen sie sich nicht von selbst, von Hand schließen.
 
 ## Offene Entscheidungen des Inhabers
-- **#75 fällig:** Bis Ende 2026 sollte die Lage zur Google-Entwicklerverifizierung (weltweit ab 2027) neu geprüft werden. Beschluss vom 11.10.2026: registrieren erst Richtung 1.0, als Privatperson; README soll die Installation ohne Registrierung erklären.
+- **#75 Google-Entwicklerverifizierung**, am 31.12.2026 geprüft (`docs/marktberichte/2026-12-31-google-entwicklerverifizierung.md`), README ergänzt. Weltweiter Start Januar 2027, über Monate, kein Termin für Europa; ohne Registrierung scheitern auch Updates. Empfehlung: bis Ende Februar 2027 registrieren statt erst zu 1.0. Bisheriger Beschluss (11.10.2026): erst Richtung 1.0. Lage Ende Januar 2027 neu prüfen.
 - Suche und Kaltstart wieder etwas schneller machen (siehe Messung; Ursache noch nicht untersucht)?
 
 - Timer zusätzlich an die Uhr-App übergeben (neue Berechtigung)?
